@@ -798,9 +798,33 @@
   function connectSocket() {
     if (typeof io === "undefined") { document.getElementById("onlineStatus").textContent = "Multiplayer server unavailable."; return false; }
     if (!socket) {
-      socket = io();
-      socket.on("connect", () => { if (!onlineRoom) document.getElementById("onlineStatus").textContent = "Connected — ready to create or join a room."; });
-      socket.on("connect_error", () => document.getElementById("onlineStatus").textContent = "Cannot reach multiplayer server. Refresh and try again.");
+      // Keep trying through brief Wi-Fi/browser/network interruptions. If a socket
+      // drops, automatically rejoin the existing room after Socket.IO reconnects.
+      socket = io({
+        reconnection: true,
+        reconnectionAttempts: Infinity,
+        reconnectionDelay: 1000,
+        reconnectionDelayMax: 8000,
+        timeout: 20000
+      });
+      socket.on("connect", () => {
+        if (onlineRoom) {
+          const playerName = mySlot === 1
+            ? (document.getElementById("p1Name").value.trim() || "Player 1")
+            : (document.getElementById("p2Name").value.trim() || "Player 2");
+          document.getElementById("onlineStatus").textContent = `Connection restored — rejoining room ${onlineRoom}...`;
+          socket.emit("join-room", { room: onlineRoom, token: playerToken, name: playerName });
+        } else {
+          document.getElementById("onlineStatus").textContent = "Connected — ready to create or join a room.";
+        }
+      });
+      socket.on("disconnect", reason => {
+        if (onlineRoom) document.getElementById("onlineStatus").textContent = `Connection interrupted (${reason}). Reconnecting automatically...`;
+      });
+      socket.on("reconnect_attempt", attempt => {
+        if (onlineRoom) document.getElementById("onlineStatus").textContent = `Reconnecting to room ${onlineRoom}... (attempt ${attempt})`;
+      });
+      socket.on("connect_error", () => document.getElementById("onlineStatus").textContent = "Cannot reach multiplayer server. Retrying automatically...");
       socket.on("room-joined", data => {
         onlineRoom = data.room; mySlot = data.slot;
         document.getElementById("roomCodeInput").value = data.room;
@@ -812,7 +836,17 @@
         document.getElementById("roomShare").innerHTML = "Share this room code: <strong style='font-size:1.25rem;letter-spacing:3px;color:var(--gold)'>" + escapeHtml(data.room) + "</strong>";
         applySnapshot(data.snapshot);
       });
-      socket.on("room-error", msg => alert(msg));
+      socket.on("room-error", msg => {
+        document.getElementById("onlineStatus").textContent = msg;
+        // A room can only be rejoined while its in-memory server session still exists.
+        if (/room not found/i.test(String(msg))) {
+          onlineRoom = null; mySlot = 0;
+          document.getElementById("createRoomBtn").style.display = "inline-flex";
+          document.getElementById("joinRoomBtn").style.display = "inline-flex";
+          document.getElementById("leaveRoomBtn").style.display = "none";
+          document.getElementById("roomShare").style.display = "none";
+        }
+      });
       socket.on("state-update", applySnapshot);
       socket.on("player-count", count => { if (onlineRoom) document.getElementById("onlineStatus").textContent = `Room ${onlineRoom} • ${count}/2 players connected • ${mySlot === 1 ? "Player 1" : mySlot === 2 ? "Player 2" : "Spectator"}`; });
     }

@@ -4,7 +4,12 @@ const { Server } = require('socket.io');
 const path = require('path');
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, { cors: { origin: true } });
+const io = new Server(server, {
+  cors: { origin: true },
+  pingInterval: 25000,
+  pingTimeout: 60000,
+  connectTimeout: 30000
+});
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
 app.use(express.json({ limit: '1mb' }));
