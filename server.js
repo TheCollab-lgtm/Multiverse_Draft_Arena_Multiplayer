@@ -8,7 +8,13 @@ const io = new Server(server, { cors: { origin: true } });
 const PORT = process.env.PORT || 3000;
 const rooms = new Map();
 app.use(express.json({ limit: '1mb' }));
-app.use(express.static(path.join(__dirname, 'public')));
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: (res, filePath) => {
+    if (filePath.toLowerCase().endsWith('.html')) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    }
+  }
+}));
 
 // Keep the PixelLab secret on the server; never expose it to browser code.
 app.post('/api/pixel-art', async (req, res) => {
