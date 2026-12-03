@@ -291,6 +291,8 @@
     height: 100%;
     object-fit: cover;
   }
+  .pixel-art-btn { margin-top: 6px; padding: 5px 8px; border: 1px solid rgba(56,189,248,.55); border-radius: 6px; background: rgba(14,165,233,.12); color: #7dd3fc; font-size: .68rem; font-weight: 800; cursor: pointer; }
+  .pixel-art-btn:disabled { opacity: .55; cursor: wait; }
   .portrait-fallback {
     font-size: 1.5rem;
     font-weight: 900;
@@ -497,15 +499,15 @@
     </div>
 
     <div class="top-actions">
-      <button class="btn-ghost" id="hideDebuffBtn" onclick="toggleHideDebuffs()">👁️ Debuffs: Visible</button>
-      <button class="btn-ghost" id="sfxBtn" onclick="toggleSound()">🔊 SFX</button>
-      <button class="btn-ghost" onclick="toggleSettings()">⚙️ Setup</button>
-      <button class="btn-ghost" id="newRoundBtn" onclick="newRound()">🔄 New Round</button>
+      <button class="btn-ghost" id="hideDebuffBtn" onclick="toggleHideDebuffs()">ðï¸ Debuffs: Visible</button>
+      <button class="btn-ghost" id="sfxBtn" onclick="toggleSound()">ð SFX</button>
+      <button class="btn-ghost" onclick="toggleSettings()">âï¸ Setup</button>
+      <button class="btn-ghost" id="newRoundBtn" onclick="newRound()">ð New Round</button>
     </div>
   </div>
 
   <div class="battle-dock" id="multiplayerPanel" style="padding:16px; margin-bottom:18px;">
-    <h3 style="margin-bottom:8px;color:var(--accent)">🌐 Online Multiplayer</h3>
+    <h3 style="margin-bottom:8px;color:var(--accent)">ð Online Multiplayer</h3>
     <p style="color:var(--muted);font-size:.88rem;margin-bottom:12px">Create a room and send the code to your opponent. Each person controls their own team.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center">
       <button id="createRoomBtn" onclick="createOnlineRoom()">Create Room</button>
@@ -513,7 +515,7 @@
       <button class="btn-ghost" id="joinRoomBtn" onclick="joinOnlineRoom()">Join Room</button>
       <button class="btn-ghost" id="leaveRoomBtn" onclick="leaveOnlineRoom()" style="display:none">Leave Room</button>
     </div>
-    <div id="onlineStatus" style="margin-top:10px;color:var(--gold);font-weight:700">Not connected — local mode</div>
+    <div id="onlineStatus" style="margin-top:10px;color:var(--gold);font-weight:700">Not connected â local mode</div>
     <div id="roomShare" style="display:none;margin-top:8px"></div>
   </div>
 
@@ -564,7 +566,7 @@
       <div class="draft-controls" id="p1DraftRow">
         <input type="text" id="p1Input" placeholder="Type any character..." onkeydown="if(event.key==='Enter') draftTyped(1)">
         <button class="btn-p1" id="p1AddBtn" onclick="draftTyped(1)">Draft</button>
-        <button class="btn-dice" id="p1RandBtn" title="Draft a Random Character" onclick="draftRandom(1)">🎲 Random</button>
+        <button class="btn-dice" id="p1RandBtn" title="Draft a Random Character" onclick="draftRandom(1)">ð² Random</button>
       </div>
       <div class="card-stack" id="p1Cards"></div>
     </div>
@@ -578,7 +580,7 @@
       <div class="draft-controls" id="p2DraftRow">
         <input type="text" id="p2Input" placeholder="Type any character..." onkeydown="if(event.key==='Enter') draftTyped(2)">
         <button class="btn-p2" id="p2AddBtn" onclick="draftTyped(2)">Draft</button>
-        <button class="btn-dice" id="p2RandBtn" title="Draft a Random Character" onclick="draftRandom(2)">🎲 Random</button>
+        <button class="btn-dice" id="p2RandBtn" title="Draft a Random Character" onclick="draftRandom(2)">ð² Random</button>
       </div>
       <div class="card-stack" id="p2Cards"></div>
     </div>
@@ -590,7 +592,7 @@
       <label>Battlefield / Arena Condition (Optional)</label>
       <input type="text" id="arenaInput" style="width:100%;" placeholder="e.g. Indestructible neutral planet, NYC streets, no prep time">
     </div>
-    <button class="btn-fight" id="fightBtn" onclick="simulateBattle()">⚔️ Simulate Multiverse Battle</button>
+    <button class="btn-fight" id="fightBtn" onclick="simulateBattle()">âï¸ Simulate Multiverse Battle</button>
   </div>
 
   <!-- Victory Results -->
@@ -615,96 +617,42 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script>
-  // Multiplayer is optional: the game remains playable locally without a server.
+  // Multiplayer is optional: local play remains available if the server is unavailable.
   let socket = null, onlineRoom = null, mySlot = 0, applyingRemote = false;
-  const playerToken = localStorage.getItem('mda_player_token') || (() => {
+  const playerToken = localStorage.getItem("mda_player_token") || (() => {
     const t = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
-    localStorage.setItem('mda_player_token', t); return t;
+    localStorage.setItem("mda_player_token", t); return t;
   })();
 
   function connectSocket() {
-    if (typeof io === 'undefined') {
-      document.getElementById('onlineStatus').textContent = 'Multiplayer server not running. Open the hosted game link or start the server package.';
-      return false;
-    }
+    if (typeof io === "undefined") { document.getElementById("onlineStatus").textContent = "Multiplayer server unavailable. Refresh the hosted game page."; return false; }
     if (!socket) {
       socket = io();
-      socket.on('connect', () => document.getElementById('onlineStatus').textContent = 'Connected to multiplayer server.');
-      socket.on('connect_error', () => document.getElementById('onlineStatus').textContent = 'Cannot reach multiplayer server.');
-      socket.on('room-joined', data => {
+      socket.on("connect", () => { if (!onlineRoom) document.getElementById("onlineStatus").textContent = "Connected â ready to create or join a room."; });
+      socket.on("connect_error", () => document.getElementById("onlineStatus").textContent = "Cannot reach multiplayer server. Refresh and try again.");
+      socket.on("room-joined", data => {
         onlineRoom = data.room; mySlot = data.slot;
-        document.getElementById('roomCodeInput').value = data.room;
-        document.getElementById('createRoomBtn').style.display = 'none';
-        document.getElementById('joinRoomBtn').style.display = 'none';
-        document.getElementById('leaveRoomBtn').style.display = 'inline-flex';
-        document.getElementById('onlineStatus').textContent = data.slot === 1 ? 'You are Player 1 (host).' : data.slot === 2 ? 'You are Player 2.' : 'You are spectating this match.';
-        document.getElementById('roomShare').style.display = 'block';
-        document.getElementById('roomShare').innerHTML = 'Share this code with your opponent: <strong style="font-size:1.25rem;letter-spacing:3px;color:var(--gold)">' + escapeHtml(data.room) + '</strong>';
-        applySnapshot(data.snapshot);
-        refreshUI();
+        document.getElementById("roomCodeInput").value = data.room;
+        document.getElementById("createRoomBtn").style.display = "none";
+        document.getElementById("joinRoomBtn").style.display = "none";
+        document.getElementById("leaveRoomBtn").style.display = "inline-flex";
+        document.getElementById("onlineStatus").textContent = data.slot === 1 ? "You are Player 1 (host)." : data.slot === 2 ? "You are Player 2." : "You are spectating.";
+        document.getElementById("roomShare").style.display = "block";
+        document.getElementById("roomShare").innerHTML = "Share this room code: <strong style=\"font-size:1.25rem;letter-spacing:3px;color:var(--gold)\">" + escapeHtml(data.room) + "</strong>";
+        applySnapshot(data.snapshot); refreshUI();
       });
-      socket.on('room-error', msg => alert(msg));
-      socket.on('state-update', snapshot => applySnapshot(snapshot));
-      socket.on('player-count', count => {
-        const el = document.getElementById('onlineStatus');
-        if (onlineRoom) el.textContent = `Room ${onlineRoom} • ${count}/2 players connected • You are ${mySlot === 1 ? 'Player 1' : mySlot === 2 ? 'Player 2' : 'spectating'}.`;
-      });
+      socket.on("room-error", msg => alert(msg));
+      socket.on("state-update", applySnapshot);
+      socket.on("player-count", count => { if (onlineRoom) document.getElementById("onlineStatus").textContent = `Room ${onlineRoom} â¢ ${count}/2 players connected â¢ ${mySlot === 1 ? "Player 1" : mySlot === 2 ? "Player 2" : "Spectator"}`; });
     }
     return true;
   }
-
-  function createOnlineRoom() {
-    if (!connectSocket()) return;
-    socket.emit('create-room', { token: playerToken, name: document.getElementById('p1Name').value.trim() || 'Player 1' });
-  }
-  function joinOnlineRoom() {
-    if (!connectSocket()) return;
-    const code = document.getElementById('roomCodeInput').value.trim().toUpperCase();
-    if (!code) return alert('Enter the room code your opponent shared.');
-    socket.emit('join-room', { room: code, token: playerToken, name: document.getElementById('p2Name').value.trim() || 'Player 2' });
-  }
-  function leaveOnlineRoom() {
-    if (socket && onlineRoom) socket.emit('leave-room', { room: onlineRoom, token: playerToken });
-    onlineRoom = null; mySlot = 0;
-    document.getElementById('createRoomBtn').style.display = 'inline-flex';
-    document.getElementById('joinRoomBtn').style.display = 'inline-flex';
-    document.getElementById('leaveRoomBtn').style.display = 'none';
-    document.getElementById('roomShare').style.display = 'none';
-    document.getElementById('onlineStatus').textContent = 'Not connected — local mode';
-    refreshUI();
-  }
-
-  function makeSnapshot() {
-    return {
-      game: { 1: state[1], 2: state[2], scores: state.scores, phase: state.phase, hideDebuffs: state.hideDebuffs, sound: state.sound },
-      names: [document.getElementById('p1Name').value, document.getElementById('p2Name').value],
-      arena: document.getElementById('arenaInput').value,
-      victoryHtml: document.getElementById('victoryCard').innerHTML,
-      victoryDisplay: document.getElementById('victoryCard').style.display
-    };
-  }
-  function broadcastSnapshot() {
-    if (socket && onlineRoom && !applyingRemote) socket.emit('state-update', { room: onlineRoom, token: playerToken, snapshot: makeSnapshot() });
-  }
-  function applySnapshot(snapshot) {
-    if (!snapshot || !snapshot.game) return;
-    applyingRemote = true;
-    state[1] = snapshot.game[1] || []; state[2] = snapshot.game[2] || [];
-    state.scores = snapshot.game.scores || {1:0,2:0};
-    state.phase = snapshot.game.phase || 1;
-    state.hideDebuffs = !!snapshot.game.hideDebuffs;
-    if (snapshot.names) {
-      document.getElementById('p1Name').value = snapshot.names[0] || 'Player 1';
-      document.getElementById('p2Name').value = snapshot.names[1] || 'Player 2';
-    }
-    document.getElementById('arenaInput').value = snapshot.arena || '';
-    if (snapshot.victoryHtml) {
-      document.getElementById('victoryCard').innerHTML = snapshot.victoryHtml;
-      document.getElementById('victoryCard').style.display = snapshot.victoryDisplay || 'none';
-    }
-    refreshUI();
-    applyingRemote = false;
-  }
+  function createOnlineRoom() { if (connectSocket()) socket.emit("create-room", { token: playerToken, name: document.getElementById("p1Name").value.trim() || "Player 1" }); }
+  function joinOnlineRoom() { if (!connectSocket()) return; const code = document.getElementById("roomCodeInput").value.trim().toUpperCase(); if (!code) return alert("Enter the room code your opponent shared."); socket.emit("join-room", { room: code, token: playerToken, name: document.getElementById("p2Name").value.trim() || "Player 2" }); }
+  function leaveOnlineRoom() { if (socket && onlineRoom) socket.emit("leave-room", { room: onlineRoom, token: playerToken }); onlineRoom = null; mySlot = 0; document.getElementById("createRoomBtn").style.display = "inline-flex"; document.getElementById("joinRoomBtn").style.display = "inline-flex"; document.getElementById("leaveRoomBtn").style.display = "none"; document.getElementById("roomShare").style.display = "none"; document.getElementById("onlineStatus").textContent = "Not connected â local mode"; refreshUI(); }
+  function makeSnapshot() { return { game: { 1: state[1], 2: state[2], scores: state.scores, phase: state.phase, hideDebuffs: state.hideDebuffs, sound: state.sound }, names: [document.getElementById("p1Name").value, document.getElementById("p2Name").value], arena: document.getElementById("arenaInput").value, victoryHtml: document.getElementById("victoryCard").innerHTML, victoryDisplay: document.getElementById("victoryCard").style.display }; }
+  function broadcastSnapshot() { if (socket && onlineRoom && !applyingRemote) socket.emit("state-update", { room: onlineRoom, token: playerToken, snapshot: makeSnapshot() }); }
+  function applySnapshot(snapshot) { if (!snapshot || !snapshot.game) return; applyingRemote = true; state[1] = snapshot.game[1] || []; state[2] = snapshot.game[2] || []; state.scores = snapshot.game.scores || {1:0,2:0}; state.phase = snapshot.game.phase || 1; state.hideDebuffs = !!snapshot.game.hideDebuffs; if (snapshot.names) { document.getElementById("p1Name").value = snapshot.names[0] || "Player 1"; document.getElementById("p2Name").value = snapshot.names[1] || "Player 2"; } document.getElementById("arenaInput").value = snapshot.arena || ""; if (snapshot.victoryHtml) { document.getElementById("victoryCard").innerHTML = snapshot.victoryHtml; document.getElementById("victoryCard").style.display = snapshot.victoryDisplay || "none"; } refreshUI(); applyingRemote = false; }
 
   const state = {
     1: [],
@@ -770,13 +718,13 @@
 
   function toggleSound() {
     state.sound = !state.sound;
-    document.getElementById('sfxBtn').textContent = state.sound ? '🔊 SFX' : '🔇 Muted';
+    document.getElementById('sfxBtn').textContent = state.sound ? 'ð SFX' : 'ð Muted';
   }
 
   function toggleHideDebuffs() {
     state.hideDebuffs = !state.hideDebuffs;
     const btn = document.getElementById('hideDebuffBtn');
-    btn.textContent = state.hideDebuffs ? '🙈 Debuffs: Hidden' : '👁️ Debuffs: Visible';
+    btn.textContent = state.hideDebuffs ? 'ð Debuffs: Hidden' : 'ðï¸ Debuffs: Visible';
     btn.style.borderColor = state.hideDebuffs ? 'var(--gold)' : 'var(--border)';
     btn.style.color = state.hideDebuffs ? 'var(--gold)' : 'var(--text)';
     refreshUI();
@@ -842,12 +790,22 @@
     input.value = "";
   }
 
-  async function draftRandom(player) {
-    const existingNames = [...state[1], ...state[2]].map(c => c.name).join(", ");
-    await executeDraft(player, existingNames, true);
+  function secureRandomInt(max) {
+    const values = new Uint32Array(1);
+    crypto.getRandomValues(values);
+    return values[0] % max;
   }
 
-  async function executeDraft(player, queryOrExclude, isRandom) {
+  async function draftRandom(player) {
+    const existingNames = [...state[1], ...state[2]].map(c => c.name).join(", ");
+    // A new cryptographically generated number is created for every click.
+    // Gemini uses it as the generation seed to invent a fresh candidate pool.
+    const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+    const profile = { seed, selection: secureRandomInt(0xFFFFFFFF) };
+    await executeDraft(player, existingNames, true, profile);
+  }
+
+  async function executeDraft(player, queryOrExclude, isRandom, randomProfile = null) {
     if (state[player].length >= 5) {
       alert("This roster already has 5 characters!");
       return;
@@ -859,21 +817,26 @@
     addBtn.disabled = true;
     randBtn.disabled = true;
     banner.textContent = isRandom
-      ? "🎲 Rolling a surprise character from across the multiverse..."
-      : `🔍 Scanning lore and power scaling for "${queryOrExclude}"...`;
+      ? "ð² Rolling a surprise character from across the multiverse..."
+      : `ð Scanning lore and power scaling for "${queryOrExclude}"...`;
 
     try {
       const prompt = isRandom
-        ? `Pick 1 genuinely random, fun, well-known or cult-classic character from ANY anime, video game, movie, TV show, comic, or book (avoid repeating: ${queryOrExclude || "none"}). Vary the universe and power level wildly. Return ONLY valid JSON:
+        ? `You are generating a BRAND-NEW random character pool for a multiverse draft game. A new random integer is supplied for EVERY button click. Use it as the creative seed: change the franchises, character archetypes, eras, and power ranges you explore based on this seed. Do not reuse a memorized roster or any fixed shortlist.
+
+RANDOM SEED NUMBER: ${randomProfile?.seed}
+SECOND RANDOM NUMBER (selection entropy): ${randomProfile?.selection}
+Characters already drafted in this match (EXCLUDE these): ${queryOrExclude || "none"}
+
+Create a fresh list of EXACTLY 12 distinct, real, identifiable fictional characters from any combination of anime, manga, comics, games, films, TV, novels, mythology, animation, and other fictional media. Include a genuinely broad mix: obscure characters, supporting characters, villains, heroes, and unexpected picks. Vary power levels widely. Avoid making the list mostly famous protagonists or mostly one franchise. Every character must be from an existing work; do not invent fictional names. No duplicates and none from the exclusion list.
+
+For EACH candidate provide canonicalName, universe, wikiSearch, icon, powerTier, powerScore (1-100), and a concise two-sentence canonical ability/combat summary. Return ONLY valid JSON in this exact shape:
 {
-  "canonicalName": "Official full name",
-  "universe": "Franchise or origin",
-  "wikiSearch": "Best Wikipedia search term for this character",
-  "icon": "Single fitting emoji",
-  "powerTier": "Short tier label (e.g. Normal Human, Street Tier, City Level, Planetary, Cosmic/Multiversal)",
-  "powerScore": 75,
-  "summary": "2 concise sentences summarizing their canonical powers, equipment, and combat style."
-}`
+  "candidates": [
+    {"canonicalName":"Full name","universe":"Origin","wikiSearch":"Search phrase","icon":"â¡","powerTier":"Tier","powerScore":75,"summary":"Two concise sentences."}
+  ]
+}
+The list itself must be newly generated for this seed, not selected from a fixed set.`
         : `Look up the fictional or real-world character "${queryOrExclude}". Assess their canonical power level, universe/origin, and core abilities. Return ONLY valid JSON:
 {
   "canonicalName": "Official full name",
@@ -885,14 +848,23 @@
   "summary": "2 concise sentences summarizing their canonical powers, equipment, and combat style."
 }`;
 
-      const info = await callGemini(prompt);
+      let info;
+      if (isRandom) {
+        const generated = await callGemini(prompt);
+        const candidates = Array.isArray(generated.candidates) ? generated.candidates.filter(c => c && c.canonicalName) : [];
+        if (candidates.length < 2) throw new Error("The random generator did not return a usable new character list. Please click Random again.");
+        // Select from the newly generated pool using a separate secure random draw.
+        info = candidates[secureRandomInt(candidates.length)];
+      } else {
+        info = await callGemini(prompt);
+      }
       const portraitUrl = await fetchPortrait(info.wikiSearch || info.canonicalName || queryOrExclude);
 
       state[player].push({
         id: Date.now() + Math.random(),
         name: info.canonicalName || queryOrExclude,
         universe: info.universe || "Multiverse",
-        icon: info.icon || "⚡",
+        icon: info.icon || "â¡",
         portrait: portraitUrl,
         powerTier: info.powerTier || "Unranked",
         powerScore: Math.max(1, Math.min(100, Number(info.powerScore) || 50)),
@@ -906,10 +878,34 @@
       sfxDraft();
       refreshUI();
     } catch (err) {
-      banner.textContent = `⚠️ ${err.message}`;
+      banner.textContent = `â ï¸ ${err.message}`;
     } finally {
       addBtn.disabled = false;
       randBtn.disabled = false;
+    }
+  }
+
+  async function generatePixelPortrait(player, id) {
+    const char = state[player].find(c => String(c.id) === String(id));
+    if (!char) return;
+    const btn = document.getElementById(`pixelBtn_${player}_${id}`);
+    if (btn) { btn.disabled = true; btn.textContent = 'GENERATING...'; }
+    const banner = document.getElementById('statusBanner');
+    banner.textContent = `ð¨ Creating pixel-art portrait for ${char.name}...`;
+    try {
+      const response = await fetch('/api/pixel-art', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: char.name, universe: char.universe, powerTier: char.powerTier, summary: char.summary })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || `Image service error (${response.status})`);
+      char.portrait = data.image;
+      banner.textContent = 'â¨ Pixel-art portrait created!';
+      refreshUI();
+      broadcastSnapshot();
+    } catch (error) {
+      banner.textContent = `â ï¸ ${error.message}`;
+      if (btn) { btn.disabled = false; btn.textContent = 'ð¨ GENERATE PIXEL ART'; }
     }
   }
 
@@ -926,7 +922,7 @@
     const btn = document.getElementById(`nerfBtn_${id}`);
     const banner = document.getElementById('statusBanner');
     if (btn) { btn.disabled = true; btn.textContent = "..."; }
-    banner.textContent = `⚠️ Analyzing how "${char.debuff}" cripples ${char.name}...`;
+    banner.textContent = `â ï¸ Analyzing how "${char.debuff}" cripples ${char.name}...`;
 
     try {
       const prompt = `Character: ${char.name} (${char.universe})
@@ -948,7 +944,7 @@ Note: newPowerScore must be an integer from 0 to 100.`;
       sfxNerf();
       refreshUI();
     } catch (err) {
-      banner.textContent = `⚠️ ${err.message}`;
+      banner.textContent = `â ï¸ ${err.message}`;
     } finally {
       if (btn) { btn.disabled = false; btn.textContent = "Scan"; }
     }
@@ -961,7 +957,7 @@ Note: newPowerScore must be an integer from 0 to 100.`;
 
   function setDebuffText(player, id, text) {
     const char = state[player].find(c => c.id === id);
-    if (char) { char.debuff = text; clearTimeout(window._debSyncTimer); window._debSyncTimer = setTimeout(broadcastSnapshot, 180); }
+    if (char) { char.debuff = text; clearTimeout(window._debuffSyncTimer); window._debuffSyncTimer = setTimeout(broadcastSnapshot, 180); }
   }
 
   function handleCardTilt(e, el) {
@@ -999,7 +995,7 @@ Note: newPowerScore must be an integer from 0 to 100.`;
       const opponent = player === 1 ? p2 : p1;
 
       if (state[player].length === 0) {
-        container.innerHTML = `<div class="empty-slot">No fighters drafted yet. Type a name above or hit <strong>🎲 Random</strong>!</div>`;
+        container.innerHTML = `<div class="empty-slot">No fighters drafted yet. Type a name above or hit <strong>ð² Random</strong>!</div>`;
         return;
       }
 
@@ -1007,7 +1003,7 @@ Note: newPowerScore must be an integer from 0 to 100.`;
         const showNerf = c.nerfedScore !== null && !state.hideDebuffs;
         const activePwr = showNerf ? c.nerfedScore : c.powerScore;
         const pwrText = showNerf
-          ? `<span style="text-decoration:line-through; color:#64748b;">${c.powerScore}</span> → <span style="color:#f87171;">${c.nerfedScore}/100</span>`
+          ? `<span style="text-decoration:line-through; color:#64748b;">${c.powerScore}</span> â <span style="color:#f87171;">${c.nerfedScore}/100</span>`
           : `<span style="color:#38bdf8;">${c.powerScore}/100</span>`;
 
         const portraitHtml = c.portrait
@@ -1019,11 +1015,11 @@ Note: newPowerScore must be an integer from 0 to 100.`;
         return `
         <div class="holo-card ${getTierClass(c.powerScore)}" onmousemove="handleCardTilt(event, this)" onmouseleave="resetCardTilt(this)">
           <div class="card-top">
-            <div class="portrait-frame">${portraitHtml}</div>
+            <div><div class="portrait-frame">${portraitHtml}</div><button class="pixel-art-btn" id="pixelBtn_${player}_${c.id}" onclick="generatePixelPortrait(${player}, '${c.id}')">ð¨ ${c.portrait && String(c.portrait).startsWith("data:image") ? "REMAKE ART" : "GENERATE PIXEL ART"}</button></div>
             <div class="card-meta">
               <div class="card-title-row">
                 <div class="char-title">${idx + 1}. ${escapeHtml(c.name)}</div>
-                <button class="del-btn" onclick="removeChar(${player}, ${c.id})">✕</button>
+                <button class="del-btn" onclick="removeChar(${player}, ${c.id})">â</button>
               </div>
               <div class="char-sub">${escapeHtml(c.universe)}</div>
               <span class="tier-badge">${escapeHtml(c.icon)} ${escapeHtml(c.powerTier)}</span>
@@ -1040,14 +1036,14 @@ Note: newPowerScore must be an integer from 0 to 100.`;
             <div class="gauge-bar">
               <div class="gauge-fill ${showNerf ? 'nerfed' : ''}" style="width: ${activePwr}%;"></div>
             </div>
-            ${showNerf && c.nerfImpact ? `<div class="nerf-caption">⚠️ ${escapeHtml(c.nerfImpact)}</div>` : ''}
+            ${showNerf && c.nerfImpact ? `<div class="nerf-caption">â ï¸ ${escapeHtml(c.nerfImpact)}</div>` : ''}
           </div>
 
           ${showDebuffEditor ? `
           <div class="debuff-zone">
             <label>${escapeHtml(opponent)}'s Debuff on ${escapeHtml(c.name)}:</label>
             ${state.hideDebuffs ? `
-              <div class="debuff-tag-view">🙈 Debuff hidden until battle</div>
+              <div class="debuff-tag-view">ð Debuff hidden until battle</div>
             ` : `
               <div class="debuff-input-row">
                 <input type="text" value="${escapeHtml(c.debuff)}"
@@ -1066,20 +1062,14 @@ Note: newPowerScore must be an integer from 0 to 100.`;
         </div>`;
       }).join('');
     });
-    // In online play, each player drafts their own side and assigns debuffs to the opponent's side.
     if (mySlot) {
       [1,2].forEach(team => {
         const canDraft = mySlot === team;
-        const row = document.getElementById(`p${team}DraftRow`);
-        row.querySelectorAll('input,button').forEach(el => el.disabled = !canDraft);
-        const cards = document.getElementById(`p${team}Cards`);
-        cards.querySelectorAll('.del-btn').forEach(el => el.style.display = canDraft ? '' : 'none');
-        cards.querySelectorAll('.debuff-input-row input, .debuff-input-row button').forEach(el => {
-          el.disabled = mySlot === team;
-        });
+        document.getElementById(`p${team}DraftRow`).querySelectorAll('input,button').forEach(el => el.disabled = !canDraft);
+        document.getElementById(`p${team}Cards`).querySelectorAll('.del-btn').forEach(el => el.style.display = canDraft ? '' : 'none');
+        document.getElementById(`p${team}Cards`).querySelectorAll('.debuff-input-row input, .debuff-input-row button').forEach(el => el.disabled = mySlot === team);
       });
       document.getElementById('fightBtn').disabled = mySlot !== 1;
-      document.getElementById('newRoundBtn')?.toggleAttribute('disabled', mySlot !== 1);
     }
     broadcastSnapshot();
   }
@@ -1127,7 +1117,7 @@ Note: newPowerScore must be an integer from 0 to 100.`;
 
     if (state.hideDebuffs) {
       state.hideDebuffs = false;
-      document.getElementById('hideDebuffBtn').textContent = '👁️ Debuffs: Visible';
+      document.getElementById('hideDebuffBtn').textContent = 'ðï¸ Debuffs: Visible';
       refreshUI();
     }
 
@@ -1164,7 +1154,7 @@ Note: winningTeamNumber must be 1 for ${p1} or 2 for ${p2}.`;
       state.scores[winNum] += 1;
       refreshUI();
 
-      document.getElementById('winnerHeadline').textContent = `🏆 ${res.winnerName || (winNum === 1 ? p1 : p2)} Wins!`;
+      document.getElementById('winnerHeadline').textContent = `ð ${res.winnerName || (winNum === 1 ? p1 : p2)} Wins!`;
       document.getElementById('battleRecap').textContent = res.summary;
       document.getElementById('logP1Name').textContent = `${p1}'s Squad`;
       document.getElementById('logP2Name').textContent = `${p2}'s Squad`;
