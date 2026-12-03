@@ -844,7 +844,7 @@
     const btn=document.getElementById(`pixelBtn_${player}_${id}`); if(btn){btn.disabled=true;btn.textContent="GENERATING...";}
     const banner=document.getElementById("statusBanner"); banner.textContent=`🎨 Creating pixel-art portrait for ${char.name}...`;
     try {
-      const response=await fetch("/api/pixel-art",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:char.name,universe:char.universe,powerTier:char.powerTier,summary:char.summary})});
+      const response=await fetch("/api/pixel-art",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:char.name,universe:char.universe,powerTier:char.powerTier,summary:char.summary,visualDescription:char.visualDescription,signatureGear:char.signatureGear,version:char.version})});
       const data=await response.json().catch(()=>({})); if(!response.ok)throw new Error(data.error||`Image service error (${response.status})`);
       char.portrait=data.image;
       await savePixelArtwork({id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),name:char.name,universe:char.universe||"",powerTier:char.powerTier||"",image:data.image,createdAt:Date.now()});
@@ -1248,6 +1248,9 @@ Return ONLY valid JSON with this exact structure:
   "powerTier": "Short descriptive tier label",
   "powerScore": 50,
   "summary": "2-3 concise sentences describing the evaluated canon/version, signature powers, equipment, and combat style.",
+  "version": "Exact canon continuity, adaptation, era, or form being evaluated.",
+  "visualDescription": "A detailed canon-grounded visual reference for image generation: face and defining facial features, hair, skin/fur/material appearance where relevant, body type and proportions, exact outfit layers and colors, armor/clothing shapes, signature accessories, weapons, recognizable symbols, aura/effects, and distinguishing silhouette. Be specific enough that an artist could identify this version without relying on the name. Distinguish canonical details from uncertain details; do not invent missing features.",
+  "signatureGear": "Specific canonical weapons, armor, accessories, or equipment visible on this version; state none if not applicable.",
   "attributes": {
     "attackPotency": 50,
     "destructiveCapacity": 50,
@@ -1301,6 +1304,9 @@ Scoring guidance:
         nerfedScore: null,
         nerfImpact: "",
         summary: info.summary || "No lore summary returned.",
+        version: info.version || "",
+        visualDescription: info.visualDescription || "",
+        signatureGear: info.signatureGear || "",
         debuff: ""
       });
 

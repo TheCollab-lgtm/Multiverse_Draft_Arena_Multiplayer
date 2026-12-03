@@ -21,13 +21,28 @@ app.post('/api/pixel-art', async (req, res) => {
   try {
     const apiKey = process.env.PIXELLAB_API_KEY;
     if (!apiKey) return res.status(503).json({ error: 'PixelLab is not configured on the server yet.' });
-    const { name, universe, powerTier, summary } = req.body || {};
+    const { name, universe, powerTier, summary, visualDescription, signatureGear, version } = req.body || {};
     if (!name || typeof name !== 'string') return res.status(400).json({ error: 'A character name is required.' });
-    const description = `Polished modern 16-bit RPG pixel-art character portrait of ${name}, from ${universe || 'a fantasy multiverse'}. ${powerTier || ''}. ${summary || ''} Bust portrait, centered single character, expressive recognizable silhouette, crisp pixel clusters, restrained detailed shading, dramatic but clean background, consistent collectible video-game card art, no text, no letters, no watermark.`.slice(0, 1800);
+    // Prioritize the character's canon-specific appearance over generic style words.
+    // Keep the visual brief detailed so PixelLab has enough distinguishing information.
+    const visualBrief = typeof visualDescription === 'string' ? visualDescription.trim() : '';
+    const gearBrief = typeof signatureGear === 'string' ? signatureGear.trim() : '';
+    const description = [
+      `Create a highly recognizable, canon-faithful pixel-art portrait of ${name} from ${universe || 'their original franchise'}.`,
+      version ? `Depict this exact continuity/version: ${version}.` : '',
+      visualBrief ? `CANON VISUAL REFERENCE (follow closely; this is the highest priority): ${visualBrief}` : `Use the best-known official canonical design for ${name}; do not redesign or make a generic fantasy/sci-fi substitute.`,
+      gearBrief ? `SIGNATURE GEAR THAT MUST MATCH: ${gearBrief}` : '',
+      summary ? `CHARACTER CONTEXT: ${summary}` : '',
+      `COMPOSITION: single character, waist-up or chest-up portrait, facing mostly forward in a recognizable signature pose. Keep the full head, hair, shoulders, and any iconic weapon/accessory inside the frame.`,
+      `STYLE: polished 16-bit pixel-art RPG portrait, deliberate readable pixel clusters, crisp silhouette, controlled highlights and shadows, limited cohesive palette sampled from the canonical design.`,
+      `FIDELITY RULES: preserve canonical hair shape and color, face markings, clothing/armor silhouette, dominant colors, signature accessories, weapon shape, and distinctive effects. Do not add alternate costumes, extra weapons, random armor, horns, masks, capes, symbols, or powers that are not in the reference. Do not replace specific design details with generic tropes. Character likeness and design accuracy are more important than dramatic embellishment.`,
+      `BACKGROUND: simple subdued atmospheric backdrop that does not obscure the character. No text, lettering, logos, watermark, collage, extra characters, or UI.`
+    ].filter(Boolean).join(' ');
+    const finalDescription = description.slice(0, 3900);
     const apiResponse = await fetch('https://api.pixellab.ai/v2/create-image-pixen', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ description, image_size: { width: 128, height: 128 }, seed: Math.floor(Math.random() * 2147483647) })
+      body: JSON.stringify({ description: finalDescription, image_size: { width: 128, height: 128 }, seed: Math.floor(Math.random() * 2147483647) })
     });
     const data = await apiResponse.json().catch(() => ({}));
     if (!apiResponse.ok) {
