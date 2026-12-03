@@ -1198,6 +1198,64 @@ Note: winningTeamNumber must be 1 for ${p1} or 2 for ${p2}.`;
     setPhase(1);
   }
 
+   // Repair UTF-8 text that was previously decoded incorrectly.
+  function repairMojibake(root = document.body) {
+    const decoder = new TextDecoder('utf-8', { fatal: true });
+
+    function repair(text) {
+      if (!/[ðâï]/.test(text)) return text;
+
+      try {
+        const bytes = [];
+        for (const char of text) {
+          const code = char.codePointAt(0);
+          if (code > 255) return text;
+          bytes.push(code);
+        }
+
+        const fixed = decoder.decode(new Uint8Array(bytes));
+        return fixed;
+      } catch {
+        return text;
+      }
+    }
+
+    const walker = document.createTreeWalker(
+      root,
+      NodeFilter.SHOW_TEXT
+    );
+
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+
+    nodes.forEach(node => {
+      const fixed = repair(node.nodeValue);
+      if (fixed !== node.nodeValue) node.nodeValue = fixed;
+    });
+
+    root.querySelectorAll('*').forEach(el => {
+      ['placeholder', 'title', 'aria-label'].forEach(attr => {
+        if (el.hasAttribute(attr)) {
+          const oldValue = el.getAttribute(attr);
+          const fixed = repair(oldValue);
+          if (fixed !== oldValue) el.setAttribute(attr, fixed);
+        }
+      });
+    });
+  }
+
+  repairMojibake();
+
+  const textRepairObserver = new MutationObserver(() => {
+    repairMojibake();
+  });
+
+  textRepairObserver.observe(document.body, {
+    childList: true,
+    subtree: true,
+    characterData: true
+  });
+
   refreshUI();
 </script>
 </body>
