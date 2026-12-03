@@ -1,0 +1,1745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Multiverse Draft Arena V8</title>
+<style>
+  :root {
+    --bg: #050811;
+    --surface: rgba(17, 24, 39, 0.78);
+    --card-bg: rgba(30, 41, 59, 0.85);
+    --accent: #38bdf8;
+    --p1: #f43f5e;
+    --p1-soft: rgba(244, 63, 94, 0.16);
+    --p2: #10b981;
+    --p2-soft: rgba(16, 185, 129, 0.16);
+    --gold: #fbbf24;
+    --purple: #a855f7;
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: rgba(148, 163, 184, 0.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif; }
+  body {
+    background:
+      radial-gradient(circle at 15% 15%, rgba(244, 63, 94, 0.12), transparent 40%),
+      radial-gradient(circle at 85% 15%, rgba(16, 185, 129, 0.12), transparent 40%),
+      radial-gradient(circle at 50% 0%, #0f172a 0%, var(--bg) 75%);
+    color: var(--text);
+    padding: 20px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .container { max-width: 1240px; margin: 0 auto; position: relative; z-index: 2; }
+
+  /* Confetti Canvas */
+  #confettiCanvas {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 998;
+  }
+
+  /* Top Navigation & Scoreboard */
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    padding: 14px 22px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    margin-bottom: 18px;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.45);
+  }
+  .brand h1 {
+    font-size: 1.35rem;
+    font-weight: 900;
+    letter-spacing: 0.5px;
+    background: linear-gradient(90deg, #f43f5e, #38bdf8, #10b981);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .scoreboard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(5, 8, 17, 0.7);
+    padding: 6px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    font-weight: 800;
+    font-size: 0.95rem;
+  }
+  .score-p1 { color: var(--p1); }
+  .score-p2 { color: var(--p2); }
+  .score-divider { color: var(--muted); font-size: 0.8rem; }
+
+  .top-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* Collapsible Settings Drawer */
+  .settings-drawer {
+    display: none;
+    background: var(--surface);
+    backdrop-filter: blur(16px);
+    padding: 18px 22px;
+    border-radius: 16px;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    margin-bottom: 18px;
+    animation: fadeSlide 0.25s ease;
+  }
+  .settings-drawer.open { display: block; }
+  @keyframes fadeSlide {
+    from { opacity: 0; transform: translateY(-8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .settings-grid {
+    display: grid;
+    grid-template-columns: 2fr 1.2fr 1fr 1fr auto;
+    gap: 12px;
+    align-items: flex-end;
+  }
+  @media (max-width: 900px) { .settings-grid { grid-template-columns: 1fr; } }
+
+  .input-group { display: flex; flex-direction: column; }
+  label { font-size: 0.72rem; color: var(--muted); margin-bottom: 5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+  input, select {
+    background: rgba(5, 8, 17, 0.85);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 10px 12px;
+    border-radius: 10px;
+    font-size: 0.92rem;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18); }
+
+  button {
+    background: var(--accent);
+    color: #050811;
+    font-weight: 800;
+    border: none;
+    padding: 10px 15px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 0.85rem;
+    transition: transform 0.15s, opacity 0.2s, box-shadow 0.2s;
+    letter-spacing: 0.3px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .btn-ghost { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover:not(:disabled) { background: rgba(255,255,255,0.12); }
+  .btn-p1 { background: linear-gradient(135deg, #f43f5e, #be123c); color: white; box-shadow: 0 4px 14px rgba(244, 63, 94, 0.35); }
+  .btn-p2 { background: linear-gradient(135deg, #10b981, #047857); color: white; box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35); }
+  .btn-dice { background: linear-gradient(135deg, #6366f1, #8b5cf6); color: white; box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35); padding: 10px 12px; }
+  .btn-debuff { background: linear-gradient(135deg, #f59e0b, #d97706); color: #050811; padding: 8px 12px; font-size: 0.78rem; }
+
+  /* Phase Stepper Bar */
+  .phase-bar {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .phase-pill {
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-weight: 700;
+    font-size: 0.88rem;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .phase-pill.active {
+    background: rgba(56, 189, 248, 0.15);
+    border-color: var(--accent);
+    color: var(--text);
+    box-shadow: 0 0 20px rgba(56, 189, 248, 0.2);
+  }
+
+  /* Status Toast */
+  .status-banner {
+    text-align: center;
+    font-size: 0.9rem;
+    color: var(--gold);
+    font-weight: 600;
+    min-height: 24px;
+    margin-bottom: 14px;
+  }
+
+  /* Two-Column Roster Grid */
+  .arena-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; margin-bottom: 24px; }
+  @media (max-width: 900px) { .arena-grid { grid-template-columns: 1fr; } }
+
+  .team-column {
+    background: var(--surface);
+    backdrop-filter: blur(12px);
+    border-radius: 18px;
+    padding: 20px;
+    border: 1px solid var(--border);
+    box-shadow: 0 12px 35px rgba(0,0,0,0.4);
+  }
+  .team-column.p1 { border-top: 3px solid var(--p1); }
+  .team-column.p2 { border-top: 3px solid var(--p2); }
+
+  .team-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .team-name { font-size: 1.3rem; font-weight: 800; }
+  .pwr-chip {
+    background: rgba(5, 8, 17, 0.8);
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 800;
+    color: var(--gold);
+    border: 1px solid rgba(251, 191, 36, 0.25);
+  }
+
+  .draft-controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .draft-controls input { flex: 1; min-width: 0; }
+  .random-debuff-btn { width:100%; margin: -6px 0 14px; border-color: rgba(245,158,11,.35); color:#fbbf24; }
+  .random-debuff-btn:hover:not(:disabled) { background:rgba(245,158,11,.10); }
+
+  .card-stack { display: flex; flex-direction: column; gap: 16px; }
+  .empty-slot {
+    border: 1px dashed var(--border);
+    border-radius: 14px;
+    padding: 28px 16px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.9rem;
+    background: rgba(5, 8, 17, 0.35);
+  }
+
+  /* 3D Tilt Holographic Trading Card */
+  @keyframes cardEnter {
+    0% { opacity: 0; transform: scale(0.94) translateY(14px); }
+    100% { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .holo-card {
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+    border-radius: 14px;
+    padding: 16px;
+    border: 1.5px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    animation: cardEnter 0.35s ease;
+    transform-style: preserve-3d;
+    transition: transform 0.15s ease-out, box-shadow 0.2s ease;
+  }
+  .holo-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255,255,255,0.12), transparent 55%);
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+  }
+  .holo-card:hover::before { opacity: 1; }
+
+  .tier-common { border-color: rgba(148, 163, 184, 0.35); }
+  .tier-rare { border-color: rgba(56, 189, 248, 0.6); box-shadow: 0 6px 20px rgba(56, 189, 248, 0.12); }
+  .tier-epic { border-color: rgba(168, 85, 247, 0.7); box-shadow: 0 6px 24px rgba(168, 85, 247, 0.18); }
+  .tier-cosmic {
+    border-color: rgba(251, 191, 36, 0.85);
+    box-shadow: 0 8px 28px rgba(251, 191, 36, 0.22);
+    background: linear-gradient(145deg, rgba(46, 33, 66, 0.92), rgba(15, 23, 42, 0.98));
+  }
+
+  .card-top {
+    display: flex;
+    gap: 14px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .portrait-frame {
+    width: 60px;
+    height: 60px;
+    border-radius: 12px;
+    overflow: hidden;
+    flex-shrink: 0;
+    background: linear-gradient(135deg, #1e293b, #0f172a);
+    border: 1.5px solid rgba(255,255,255,0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+  }
+  .portrait-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .portrait-fallback {
+    font-size: 1.5rem;
+    font-weight: 900;
+    color: var(--accent);
+  }
+  .card-meta { flex: 1; min-width: 0; }
+  .card-title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .char-title { font-weight: 800; font-size: 1.08rem; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .char-sub { font-size: 0.78rem; color: var(--accent); font-weight: 600; margin-top: 2px; }
+  .tier-badge {
+    display: inline-block;
+    margin-top: 4px;
+    font-size: 0.7rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 5px;
+    background: rgba(5, 8, 17, 0.75);
+    color: var(--gold);
+    border: 1px solid rgba(251, 191, 36, 0.3);
+  }
+  .del-btn {
+    background: rgba(239, 68, 68, 0.12);
+    color: #f87171;
+    border: 1px solid rgba(239, 68, 68, 0.35);
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    border-radius: 7px;
+  }
+
+  .lore-text {
+    font-size: 0.84rem;
+    color: #cbd5e1;
+    line-height: 1.45;
+    margin-bottom: 12px;
+  }
+
+  /* Power Gauge */
+  .gauge-wrap {
+    background: rgba(5, 8, 17, 0.65);
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid rgba(255,255,255,0.05);
+    margin-bottom: 10px;
+  }
+  .gauge-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    font-weight: 800;
+    color: var(--muted);
+    margin-bottom: 5px;
+  }
+  .gauge-bar {
+    height: 8px;
+    background: #1e293b;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+  .gauge-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #38bdf8, #818cf8);
+    transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .gauge-fill.nerfed {
+    background: linear-gradient(90deg, #ef4444, #f59e0b);
+  }
+  .nerf-caption {
+    font-size: 0.78rem;
+    color: #fca5a5;
+    margin-top: 6px;
+  }
+
+
+  /* Expanded character evaluation */
+  .profile-toggle {
+    width: 100%; justify-content: space-between; margin: 8px 0 6px;
+    background: rgba(56,189,248,0.09); color: #bae6fd;
+    border: 1px solid rgba(56,189,248,0.22); text-align: left;
+  }
+  .profile-details {
+    background: rgba(5,8,17,0.55); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px; margin-bottom: 10px;
+  }
+  .profile-index { display:flex; justify-content:space-between; gap:10px; align-items:center; margin-bottom:9px; }
+  .profile-index strong { color:var(--gold); font-size:1.02rem; }
+  .attribute-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px 12px; }
+  .attribute-item { min-width:0; }
+  .attribute-label { display:flex; justify-content:space-between; gap:8px; color:#cbd5e1; font-size:.72rem; margin-bottom:4px; }
+  .attribute-track { height:5px; background:#1e293b; border-radius:99px; overflow:hidden; }
+  .attribute-track span { display:block; height:100%; background:linear-gradient(90deg,#38bdf8,#a78bfa); border-radius:99px; }
+  .profile-notes { color:#cbd5e1; font-size:.78rem; line-height:1.45; margin-top:9px; }
+  .profile-notes strong { color:#e2e8f0; }
+  @media (max-width:520px) { .attribute-grid { grid-template-columns:1fr; } }
+
+  /* Debuff Area */
+  .debuff-zone {
+    background: rgba(245, 158, 11, 0.07);
+    border: 1px dashed rgba(245, 158, 11, 0.4);
+    border-radius: 10px;
+    padding: 10px;
+    margin-top: 8px;
+  }
+  .debuff-zone label { color: var(--gold); margin-bottom: 5px; display: block; }
+  .debuff-input-row { display: flex; gap: 6px; }
+  .debuff-input-row input { flex: 1; padding: 8px 10px; font-size: 0.85rem; }
+  .debuff-tag-view {
+    font-size: 0.84rem;
+    color: #fcd34d;
+    font-weight: 600;
+  }
+
+  /* Battle Launch Box */
+  .battle-dock {
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    border-radius: 18px;
+    padding: 24px;
+    border: 1px solid var(--border);
+    text-align: center;
+    margin-bottom: 24px;
+    box-shadow: 0 12px 35px rgba(0,0,0,0.45);
+  }
+  .arena-field {
+    max-width: 520px;
+    margin: 0 auto 16px auto;
+    text-align: left;
+  }
+  .btn-fight {
+    font-size: 1.1rem;
+    padding: 15px 40px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f43f5e, #8b5cf6, #10b981);
+    color: white;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    box-shadow: 0 6px 28px rgba(139, 92, 246, 0.45);
+  }
+
+  /* Clash Modal */
+  .clash-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 17, 0.92);
+    backdrop-filter: blur(10px);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 999;
+    text-align: center;
+    padding: 24px;
+  }
+  @keyframes vsPulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.07); }
+  }
+  .vs-headline {
+    font-size: 3.4rem;
+    font-weight: 900;
+    background: linear-gradient(90deg, #f43f5e, #fbbf24, #10b981);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: vsPulse 1.1s infinite ease-in-out;
+    margin-bottom: 10px;
+  }
+
+  /* Matchup intelligence report */
+  .matchup-report { margin: 0 0 24px; }
+  .matchup-report h3 { color:var(--accent); text-transform:uppercase; font-size:.95rem; letter-spacing:.6px; margin-bottom:12px; }
+  .matchup-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px; }
+  .matchup-panel { background:rgba(5,8,17,.72); border:1px solid var(--border); border-radius:12px; padding:14px; min-width:0; }
+  .matchup-panel h4 { margin-bottom:8px; font-size:.9rem; }
+  .matchup-panel ul { padding-left:18px; color:#cbd5e1; font-size:.84rem; line-height:1.5; }
+  .matchup-panel p { color:#cbd5e1; font-size:.84rem; line-height:1.5; }
+  .matchup-item { background:rgba(15,23,42,.75); border:1px solid var(--border); border-radius:10px; padding:11px; margin:8px 0; }
+  .matchup-item strong { color:#e2e8f0; }
+  .matchup-muted { color:var(--muted); font-size:.78rem; line-height:1.45; }
+  @media (max-width:650px) { .matchup-grid { grid-template-columns:1fr; } }
+
+  /* Results Showcase */
+  .victory-card {
+    display: none;
+    background: var(--surface);
+    backdrop-filter: blur(14px);
+    border-radius: 18px;
+    padding: 28px;
+    border: 2px solid var(--gold);
+    box-shadow: 0 0 50px rgba(251, 191, 36, 0.18);
+    animation: cardEnter 0.4s ease;
+  }
+  .victory-hero {
+    text-align: center;
+    padding: 22px;
+    border-radius: 14px;
+    background: linear-gradient(135deg, rgba(251, 191, 36, 0.14), rgba(56, 189, 248, 0.1));
+    border: 1px solid rgba(251, 191, 36, 0.35);
+    margin-bottom: 24px;
+  }
+  .victory-hero h2 { font-size: 2.1rem; color: var(--gold); margin-bottom: 8px; }
+  .log-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 900px) { .log-columns { grid-template-columns: 1fr; } }
+  .log-entry {
+    background: rgba(5, 8, 17, 0.72);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  .log-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .badge-status { padding: 2px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; }
+  .st-mvp { background: rgba(251, 191, 36, 0.2); color: #fbbf24; border: 1px solid #fbbf24; }
+  .st-alive { background: rgba(16, 185, 129, 0.2); color: #34d399; border: 1px solid #34d399; }
+  .st-ko { background: rgba(239, 68, 68, 0.2); color: #f87171; border: 1px solid #f87171; }
+  a.link-accent { color: var(--accent); text-decoration: none; }
+
+
+  /* V8 visual polish: cleaner hierarchy, calmer surfaces, consistent spacing */
+  :root {
+    --bg: #080d18;
+    --surface: rgba(16, 24, 40, .92);
+    --card-bg: rgba(22, 32, 51, .96);
+    --accent: #67d5ff;
+    --p1: #fb7185;
+    --p1-soft: rgba(251, 113, 133, .12);
+    --p2: #34d399;
+    --p2-soft: rgba(52, 211, 153, .12);
+    --gold: #fbbf24;
+    --purple: #b69cff;
+    --text: #edf4ff;
+    --muted: #9aaac0;
+    --border: rgba(157, 180, 211, .16);
+  }
+  body {
+    padding: clamp(12px, 2.4vw, 28px);
+    background: radial-gradient(ellipse at 50% -18%, rgba(50, 91, 145, .28), transparent 55%),
+                linear-gradient(180deg, #0b1220 0%, #070b14 100%);
+    line-height: 1.5;
+  }
+  .container { max-width: 1320px; }
+  .topbar, .team-column, .battle-dock, .victory-card, .settings-drawer {
+    background: rgba(15, 23, 39, .88);
+    border: 1px solid var(--border);
+    box-shadow: 0 14px 40px rgba(0,0,0,.24);
+    backdrop-filter: blur(18px);
+  }
+  .topbar { padding: 16px 20px; border-radius: 18px; }
+  .brand h1 { font-size: clamp(1.1rem, 2vw, 1.5rem); letter-spacing: .9px; }
+  .scoreboard { padding: 9px 17px; background: rgba(4, 9, 18, .72); }
+  .top-actions { flex-wrap: wrap; }
+  button { border-radius: 9px; font-weight: 750; }
+  button:hover:not(:disabled) { filter: brightness(1.09); box-shadow: 0 5px 16px rgba(0,0,0,.2); }
+  input, select { background: rgba(5, 11, 21, .92); border-color: rgba(157,180,211,.2); }
+  input::placeholder { color: #718198; }
+  .phase-bar { gap: 8px; margin: 4px 0 18px; }
+  .phase-pill { background: rgba(16,24,40,.86); border-color: var(--border); padding: 9px 17px; }
+  .phase-pill.active { background: rgba(103,213,255,.12); box-shadow: inset 0 0 0 1px rgba(103,213,255,.16); }
+  .arena-grid { gap: 18px; }
+  .team-column { padding: clamp(14px, 2vw, 22px); border-radius: 18px; }
+  .team-column.p1 { border-top: 3px solid var(--p1); }
+  .team-column.p2 { border-top: 3px solid var(--p2); }
+  .team-name { font-size: 1.18rem; }
+  .pwr-chip { padding: 7px 12px; background: rgba(5,11,21,.8); }
+  .holo-card {
+    padding: 17px;
+    border-radius: 15px;
+    background: linear-gradient(155deg, rgba(29,42,64,.98), rgba(13,21,36,.98));
+    border-color: rgba(157,180,211,.19);
+    box-shadow: 0 8px 22px rgba(0,0,0,.2);
+  }
+  .holo-card:hover { box-shadow: 0 12px 28px rgba(0,0,0,.3); }
+  .char-title { font-size: 1.02rem; }
+  .lore-text { color: #c2cede; line-height: 1.58; }
+  .gauge-wrap { background: rgba(4,10,20,.62); border-color: rgba(157,180,211,.1); padding: 10px 12px; }
+  .gauge-bar { height: 9px; }
+  .debuff-zone { background: rgba(245,158,11,.055); border: 1px solid rgba(245,158,11,.24); padding: 12px; }
+  .battle-dock { border-radius: 18px; padding: clamp(18px, 3vw, 28px); }
+  .btn-fight { border-radius: 12px; box-shadow: 0 8px 24px rgba(139,92,246,.2); }
+  .victory-card { border: 1px solid rgba(251,191,36,.38); border-radius: 18px; }
+  .victory-hero { background: linear-gradient(135deg, rgba(251,191,36,.09), rgba(103,213,255,.07)); }
+  .log-entry { background: rgba(5,11,21,.62); border-color: rgba(157,180,211,.14); }
+  .empty-slot { border-color: rgba(157,180,211,.24); background: rgba(5,11,21,.28); }
+  .status-banner { min-height: 26px; }
+  @media (max-width: 680px) {
+    body { padding: 10px; }
+    .topbar { justify-content: center; text-align: center; }
+    .top-actions { justify-content: center; }
+    .draft-controls { flex-wrap: wrap; }
+    .draft-controls input { flex-basis: 100%; }
+    .card-top { align-items: flex-start; }
+    .victory-card { padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+
+
+  .pixel-art-btn { margin-top:6px; padding:6px 9px; border:1px solid rgba(56,189,248,.55); border-radius:7px; background:rgba(14,165,233,.12); color:#7dd3fc; font-size:.68rem; font-weight:800; cursor:pointer; width:100%; }
+  .pixel-art-btn:disabled { opacity:.55; cursor:wait; }
+  .gallery-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:12px; }
+  .gallery-item { background:rgba(5,11,21,.8); border:1px solid var(--border); border-radius:12px; padding:10px; }
+  .gallery-item img { width:100%; aspect-ratio:1; object-fit:cover; image-rendering:pixelated; border-radius:8px; }
+  .gallery-item p { font-size:.8rem; margin:7px 0; color:#cbd5e1; overflow-wrap:anywhere; }
+  .gallery-item .gallery-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .gallery-item button { flex:1; font-size:.72rem; padding:7px; }
+  .modal-backdrop { display:none; position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,.86); padding:24px; overflow:auto; }
+  .modal-panel { max-width:950px; margin:4vh auto; background:#101827; border:1px solid var(--border); border-radius:16px; padding:20px; }
+  @media(max-width:600px){ .gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));} }
+</style>
+</head>
+<body>
+
+<canvas id="confettiCanvas"></canvas>
+
+<div class="clash-modal" id="clashModal">
+  <div class="vs-headline" id="vsHeadline">KYLER VS KADEN</div>
+  <p style="color:#cbd5e1; font-size:1.05rem; max-width:480px;">AI Judge is comparing canon abilities, counters, win conditions, team synergy, and debuff interactions...</p>
+</div>
+
+<div class="container">
+  <!-- Clean Top Bar -->
+  <div class="topbar">
+    <div class="brand">
+      <h1>MULTIVERSE DRAFT ARENA</h1>
+    </div>
+
+    <div class="scoreboard">
+      <span class="score-p1" id="sbP1">Kyler: 0</span>
+      <span class="score-divider">VS</span>
+      <span class="score-p2" id="sbP2">Kaden: 0</span>
+    </div>
+
+    <div class="top-actions">
+      <button class="btn-ghost" id="hideDebuffBtn" onclick="toggleHideDebuffs()">👁️ Debuffs: Visible</button>
+      <button class="btn-ghost" id="sfxBtn" onclick="toggleSound()">🔊 SFX</button>
+      <button class="btn-ghost" onclick="toggleSettings()">⚙️ Setup</button>
+      <button class="btn-ghost" onclick="newRound()">🔄 New Round</button>
+    </div>
+  </div>
+
+  <div class="battle-dock" id="multiplayerPanel" style="padding:16px; margin-bottom:18px;">
+    <h3 style="margin-bottom:8px;color:var(--accent)">🌐 Online Multiplayer</h3>
+    <p style="color:var(--muted);font-size:.88rem;margin-bottom:12px">Create a room and share the code with your opponent.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center">
+      <button id="createRoomBtn" onclick="createOnlineRoom()">Create Room</button>
+      <input id="roomCodeInput" maxlength="6" placeholder="ROOM CODE" style="width:130px;text-transform:uppercase">
+      <button class="btn-ghost" id="joinRoomBtn" onclick="joinOnlineRoom()">Join Room</button>
+      <button class="btn-ghost" id="leaveRoomBtn" onclick="leaveOnlineRoom()" style="display:none">Leave Room</button>
+    </div>
+    <div id="onlineStatus" style="margin-top:10px;color:var(--gold);font-weight:700">Connecting to multiplayer...</div>
+    <div id="roomShare" style="display:none;margin-top:8px"></div>
+  </div>
+
+  <section class="battle-dock" id="pixelArtStudio" style="padding:16px; margin-bottom:18px; border:1px solid rgba(56,189,248,.45);">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <h3 style="margin:0 0 6px;color:var(--accent)">🎨 Pixel Art Studio</h3>
+        <p style="color:var(--muted);font-size:.88rem;margin:0">Generate a unique pixel-art portrait from any drafted character. Your creations are saved in your browser.</p>
+      </div>
+      <button class="btn-ghost" onclick="openPixelGallery()">🖼️ Open Pixel Art Gallery</button>
+    </div>
+    <p style="color:var(--muted);font-size:.8rem;margin:10px 0 0">To create artwork: draft a character, then click <strong>🎨 GENERATE PIXEL ART</strong> on that character’s card below.</p>
+  </section>
+
+  <div class="modal-backdrop" id="pixelGalleryModal" onclick="if(event.target===this)closePixelGallery()">
+    <div class="modal-panel">
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:16px">
+        <div><h2 style="color:var(--accent)">Pixel Art Gallery</h2><p style="color:var(--muted);font-size:.85rem">Saved in this browser. Available after refreshes and server restarts.</p></div>
+        <button class="btn-ghost" onclick="closePixelGallery()">Close</button>
+      </div>
+      <div id="pixelGalleryContent" class="gallery-grid"></div>
+    </div>
+  </div>
+
+  <!-- Collapsible Setup Drawer -->
+  <div class="settings-drawer" id="settingsDrawer">
+    <div class="settings-grid">
+      <div class="input-group">
+        <label>Free Gemini API Key (<a class="link-accent" href="https://aistudio.google.com/apikey" target="_blank">Get Key Free</a>)</label>
+        <input type="password" id="apiKey" placeholder="Paste Gemini API key (AIza...)">
+      </div>
+      <div class="input-group">
+        <label>AI Model</label>
+        <select id="modelSelect">
+          <option value="gemini-3.5-flash-lite" selected>gemini-3.5-flash-lite</option>
+          <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+          <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+        </select>
+      </div>
+      <div class="input-group">
+        <label>Player 1 Name</label>
+        <input type="text" id="p1Name" value="Kyler">
+      </div>
+      <div class="input-group">
+        <label>Player 2 Name</label>
+        <input type="text" id="p2Name" value="Kaden">
+      </div>
+      <button onclick="toggleSettings()">Done</button>
+    </div>
+  </div>
+
+  <!-- Guided 3-Phase Stepper -->
+  <div class="phase-bar">
+    <div class="phase-pill active" id="tab1" onclick="setPhase(1)">1. Draft Teams</div>
+    <div class="phase-pill" id="tab2" onclick="setPhase(2)">2. Assign Debuffs</div>
+    <div class="phase-pill" id="tab3" onclick="setPhase(3)">3. Battle Arena</div>
+  </div>
+
+  <div class="status-banner" id="statusBanner"></div>
+
+  <!-- Two-Column Roster Board -->
+  <div class="arena-grid">
+    <!-- Player 1 -->
+    <div class="team-column p1">
+      <div class="team-head">
+        <span class="team-name" id="p1Title">Kyler (0/5)</span>
+        <span class="pwr-chip" id="p1Pwr">PWR: 0</span>
+      </div>
+      <div class="draft-controls" id="p1DraftRow">
+        <input type="text" id="p1Input" placeholder="Type any character..." onkeydown="if(event.key==='Enter') draftTyped(1)">
+        <button class="btn-p1" id="p1AddBtn" onclick="draftTyped(1)">Draft</button>
+        <button class="btn-dice" id="p1RandBtn" title="Draft a Random Character" onclick="draftRandom(1)">🎲 Random</button>
+      </div>
+      <button class="btn-ghost random-debuff-btn" id="p1RandomDebuffsBtn" onclick="randomizeTeamDebuffs(1)">🎲 Random Debuffs for Team</button>
+      <div class="card-stack" id="p1Cards"></div>
+    </div>
+
+    <!-- Player 2 -->
+    <div class="team-column p2">
+      <div class="team-head">
+        <span class="team-name" id="p2Title">Kaden (0/5)</span>
+        <span class="pwr-chip" id="p2Pwr">PWR: 0</span>
+      </div>
+      <div class="draft-controls" id="p2DraftRow">
+        <input type="text" id="p2Input" placeholder="Type any character..." onkeydown="if(event.key==='Enter') draftTyped(2)">
+        <button class="btn-p2" id="p2AddBtn" onclick="draftTyped(2)">Draft</button>
+        <button class="btn-dice" id="p2RandBtn" title="Draft a Random Character" onclick="draftRandom(2)">🎲 Random</button>
+      </div>
+      <button class="btn-ghost random-debuff-btn" id="p2RandomDebuffsBtn" onclick="randomizeTeamDebuffs(2)">🎲 Random Debuffs for Team</button>
+      <div class="card-stack" id="p2Cards"></div>
+    </div>
+  </div>
+
+  <!-- Battle Dock -->
+  <div class="battle-dock">
+    <div class="arena-field">
+      <label>Battlefield / Arena Condition (Optional)</label>
+      <input type="text" id="arenaInput" style="width:100%;" placeholder="e.g. Indestructible neutral planet, NYC streets, no prep time">
+    </div>
+    <button class="btn-fight" id="fightBtn" onclick="simulateBattle()">⚔️ Simulate Multiverse Battle</button>
+  </div>
+
+  <!-- Victory Results -->
+  <div class="victory-card" id="victoryCard">
+    <div class="victory-hero">
+      <h2 id="winnerHeadline">Winner</h2>
+      <p id="battleRecap" style="font-size:1.05rem; max-width:840px; margin:0 auto; color:#e2e8f0;"></p>
+    </div>
+    <section class="matchup-report" id="matchupReport">
+      <h3>Matchup Intelligence</h3>
+      <div class="matchup-grid">
+        <div class="matchup-panel"><h4 id="matchupP1Title" style="color:var(--p1);">Player 1 advantages</h4><ul id="matchupP1Advantages"></ul></div>
+        <div class="matchup-panel"><h4 id="matchupP2Title" style="color:var(--p2);">Player 2 advantages</h4><ul id="matchupP2Advantages"></ul></div>
+      </div>
+      <div class="matchup-grid">
+        <div class="matchup-panel"><h4 style="color:var(--gold);">Key counters & interactions</h4><div id="matchupCounters"></div></div>
+        <div class="matchup-panel"><h4 style="color:var(--gold);">Win conditions</h4><div id="matchupWinConditions"></div></div>
+      </div>
+      <div class="matchup-panel">
+        <h4 style="color:var(--accent);">Debuff effects on team cohesion & enemy perception</h4>
+        <div id="debuffTeamDynamics"></div>
+      </div>
+      <div class="matchup-panel">
+        <h4 style="color:var(--accent);">Pivotal matchups</h4>
+        <div id="pivotalMatchups"></div>
+        <p class="matchup-muted" id="matchupUncertainty" style="margin-top:10px;"></p>
+      </div>
+    </section>
+    <h3 style="color:var(--accent); text-transform:uppercase; font-size:0.95rem; letter-spacing:0.6px; margin-bottom:14px;">Character-by-Character Combat Breakdown</h3>
+    <div class="log-columns">
+      <div>
+        <h4 id="logP1Name" style="color:var(--p1); margin-bottom:10px;">Player 1</h4>
+        <div id="logP1List"></div>
+      </div>
+      <div>
+        <h4 id="logP2Name" style="color:var(--p2); margin-bottom:10px;">Player 2</h4>
+        <div id="logP2List"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+  // Multiplayer room sync (same Socket.IO protocol as the existing server).
+  let socket = null, onlineRoom = null, mySlot = 0, applyingRemote = false;
+  const playerToken = localStorage.getItem("mda_player_token") || (() => {
+    const t = (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random());
+    localStorage.setItem("mda_player_token", t); return t;
+  })();
+  function connectSocket() {
+    if (typeof io === "undefined") { document.getElementById("onlineStatus").textContent = "Multiplayer server unavailable."; return false; }
+    if (!socket) {
+      socket = io();
+      socket.on("connect", () => { if (!onlineRoom) document.getElementById("onlineStatus").textContent = "Connected — ready to create or join a room."; });
+      socket.on("connect_error", () => document.getElementById("onlineStatus").textContent = "Cannot reach multiplayer server. Refresh and try again.");
+      socket.on("room-joined", data => {
+        onlineRoom = data.room; mySlot = data.slot;
+        document.getElementById("roomCodeInput").value = data.room;
+        document.getElementById("createRoomBtn").style.display = "none";
+        document.getElementById("joinRoomBtn").style.display = "none";
+        document.getElementById("leaveRoomBtn").style.display = "inline-flex";
+        document.getElementById("onlineStatus").textContent = data.slot === 1 ? "You are Player 1 (host)." : data.slot === 2 ? "You are Player 2." : "You are spectating.";
+        document.getElementById("roomShare").style.display = "block";
+        document.getElementById("roomShare").innerHTML = "Share this room code: <strong style='font-size:1.25rem;letter-spacing:3px;color:var(--gold)'>" + escapeHtml(data.room) + "</strong>";
+        applySnapshot(data.snapshot);
+      });
+      socket.on("room-error", msg => alert(msg));
+      socket.on("state-update", applySnapshot);
+      socket.on("player-count", count => { if (onlineRoom) document.getElementById("onlineStatus").textContent = `Room ${onlineRoom} • ${count}/2 players connected • ${mySlot === 1 ? "Player 1" : mySlot === 2 ? "Player 2" : "Spectator"}`; });
+    }
+    return true;
+  }
+  function createOnlineRoom() { if (connectSocket()) socket.emit("create-room", { token: playerToken, name: document.getElementById("p1Name").value.trim() || "Player 1" }); }
+  function joinOnlineRoom() { if (!connectSocket()) return; const code = document.getElementById("roomCodeInput").value.trim().toUpperCase(); if (!code) return alert("Enter the room code."); socket.emit("join-room", { room: code, token: playerToken, name: document.getElementById("p2Name").value.trim() || "Player 2" }); }
+  function leaveOnlineRoom() { if (socket && onlineRoom) socket.emit("leave-room", { room: onlineRoom }); onlineRoom=null; mySlot=0; document.getElementById("createRoomBtn").style.display="inline-flex"; document.getElementById("joinRoomBtn").style.display="inline-flex"; document.getElementById("leaveRoomBtn").style.display="none"; document.getElementById("roomShare").style.display="none"; document.getElementById("onlineStatus").textContent="Not connected — local mode"; refreshUI(); }
+  function makeSnapshot() { return { game:{1:state[1],2:state[2],scores:state.scores,phase:state.phase,hideDebuffs:state.hideDebuffs,sound:state.sound}, names:[document.getElementById("p1Name").value,document.getElementById("p2Name").value], arena:document.getElementById("arenaInput")?.value || "", victoryHtml:document.getElementById("victoryCard").innerHTML, victoryDisplay:document.getElementById("victoryCard").style.display }; }
+  function broadcastSnapshot() { if(socket && onlineRoom && !applyingRemote) socket.emit("state-update",{room:onlineRoom,token:playerToken,snapshot:makeSnapshot()}); }
+  function applySnapshot(s) { if(!s || !s.game) return; applyingRemote=true; state[1]=s.game[1]||[]; state[2]=s.game[2]||[]; state.scores=s.game.scores||{1:0,2:0}; state.phase=s.game.phase||1; state.hideDebuffs=!!s.game.hideDebuffs; if(s.names){document.getElementById("p1Name").value=s.names[0]||"Player 1";document.getElementById("p2Name").value=s.names[1]||"Player 2";} const arena=document.getElementById("arenaInput"); if(arena) arena.value=s.arena||""; if(s.victoryHtml){document.getElementById("victoryCard").innerHTML=s.victoryHtml;document.getElementById("victoryCard").style.display=s.victoryDisplay||"none";} refreshUI(); applyingRemote=false; }
+
+  // IndexedDB stores full generated images locally, independently of Render's ephemeral filesystem.
+  const PIXEL_DB="mda_pixel_gallery", PIXEL_STORE="artworks";
+  function pixelDb() { return new Promise((resolve,reject)=>{const req=indexedDB.open(PIXEL_DB,1);req.onupgradeneeded=()=>req.result.createObjectStore(PIXEL_STORE,{keyPath:"id"});req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);}); }
+  async function savePixelArtwork(record) { const db=await pixelDb(); return new Promise((resolve,reject)=>{const tx=db.transaction(PIXEL_STORE,"readwrite");tx.objectStore(PIXEL_STORE).put(record);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);}); }
+  async function getPixelArtworks() { const db=await pixelDb(); return new Promise((resolve,reject)=>{const req=db.transaction(PIXEL_STORE).objectStore(PIXEL_STORE).getAll();req.onsuccess=()=>resolve(req.result.sort((a,b)=>b.createdAt-a.createdAt));req.onerror=()=>reject(req.error);}); }
+  async function deletePixelArtwork(id) { const db=await pixelDb(); return new Promise((resolve,reject)=>{const tx=db.transaction(PIXEL_STORE,"readwrite");tx.objectStore(PIXEL_STORE).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);}); }
+  async function openPixelGallery() {
+    const modal=document.getElementById("pixelGalleryModal"), box=document.getElementById("pixelGalleryContent"); modal.style.display="block"; box.innerHTML="<p>Loading saved artwork...</p>";
+    try { const items=await getPixelArtworks(); box.innerHTML=items.length?items.map(a=>`<div class="gallery-item"><img src="${a.image}" alt="${escapeHtml(a.name)}"><p><strong>${escapeHtml(a.name)}</strong><br>${escapeHtml(a.universe||"")}</p><div class="gallery-actions"><button onclick="applyGalleryArt('${a.id}')">Use on card</button><button class="btn-ghost" onclick="removeGalleryArt('${a.id}')">Delete</button></div></div>`).join(""):"<p style='color:var(--muted)'>No saved artwork yet. Generate pixel art on a character card to get started.</p>"; }
+    catch(e){box.textContent="Could not load gallery: "+e.message;}
+  }
+  function closePixelGallery(){document.getElementById("pixelGalleryModal").style.display="none";}
+  async function removeGalleryArt(id){await deletePixelArtwork(id);openPixelGallery();}
+  async function applyGalleryArt(id){const items=await getPixelArtworks(),art=items.find(x=>x.id===id);if(!art)return;const candidates=[...state[1].map(c=>({p:1,c})),...state[2].map(c=>({p:2,c}))].filter(x=>x.c.name===art.name);if(!candidates.length){alert("Draft this character first, then use this artwork.");return;}candidates[0].c.portrait=art.image;refreshUI();broadcastSnapshot();closePixelGallery();}
+  async function generatePixelPortrait(player,id) {
+    const char=state[player].find(c=>String(c.id)===String(id)); if(!char)return;
+    const btn=document.getElementById(`pixelBtn_${player}_${id}`); if(btn){btn.disabled=true;btn.textContent="GENERATING...";}
+    const banner=document.getElementById("statusBanner"); banner.textContent=`🎨 Creating pixel-art portrait for ${char.name}...`;
+    try {
+      const response=await fetch("/api/pixel-art",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:char.name,universe:char.universe,powerTier:char.powerTier,summary:char.summary})});
+      const data=await response.json().catch(()=>({})); if(!response.ok)throw new Error(data.error||`Image service error (${response.status})`);
+      char.portrait=data.image;
+      await savePixelArtwork({id:crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random(),name:char.name,universe:char.universe||"",powerTier:char.powerTier||"",image:data.image,createdAt:Date.now()});
+      banner.textContent="✨ Pixel art created and saved to your gallery."; refreshUI(); broadcastSnapshot();
+    } catch(error){banner.textContent="⚠️ "+error.message;if(btn){btn.disabled=false;btn.textContent="🎨 GENERATE PIXEL ART";}}
+  }
+
+  const state = {
+    1: [],
+    2: [],
+    scores: { 1: 0, 2: 0 },
+    phase: 1,
+    hideDebuffs: false,
+    sound: true
+  };
+
+  // Auto-open Setup Drawer if no API key saved yet
+  const apiKeyInput = document.getElementById('apiKey');
+  const savedKey = localStorage.getItem('gemini_arena_key');
+  if (savedKey) {
+    apiKeyInput.value = savedKey;
+  } else {
+    document.getElementById('settingsDrawer').classList.add('open');
+  }
+  apiKeyInput.addEventListener('change', () => {
+    localStorage.setItem('gemini_arena_key', apiKeyInput.value.trim());
+  });
+
+  document.getElementById('p1Name').addEventListener('input', refreshUI);
+  document.getElementById('p2Name').addEventListener('input', refreshUI);
+  document.getElementById('arenaInput').addEventListener('input', () => { clearTimeout(window._mdaBroadcastTimer); window._mdaBroadcastTimer=setTimeout(broadcastSnapshot,160); });
+
+  function toggleSettings() {
+    document.getElementById('settingsDrawer').classList.toggle('open');
+  }
+
+  function setPhase(p) {
+    state.phase = p;
+    [1, 2, 3].forEach(n => {
+      document.getElementById(`tab${n}`).classList.toggle('active', n === p);
+    });
+    if (p === 3) {
+      document.querySelector('.battle-dock').scrollIntoView({ behavior: 'smooth' });
+    }
+    refreshUI();
+  }
+
+  // Synthesized Arcade Audio
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  function beep(freq, type, dur, delay = 0) {
+    if (!state.sound) return;
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+    gain.gain.setValueAtTime(0.1, audioCtx.currentTime + delay);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + dur);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + delay);
+    osc.stop(audioCtx.currentTime + delay + dur);
+  }
+  function sfxDraft() { beep(540, 'sine', 0.11, 0); beep(810, 'triangle', 0.16, 0.09); }
+  function sfxNerf() { beep(260, 'sawtooth', 0.14, 0); beep(150, 'sawtooth', 0.22, 0.11); }
+  function sfxWin() {
+    [440, 554, 659, 880].forEach((f, i) => beep(f, 'triangle', 0.22, i * 0.11));
+  }
+
+  function toggleSound() {
+    state.sound = !state.sound;
+    document.getElementById('sfxBtn').textContent = state.sound ? '🔊 SFX' : '🔇 Muted';
+  }
+
+  function toggleHideDebuffs() {
+    state.hideDebuffs = !state.hideDebuffs;
+    const btn = document.getElementById('hideDebuffBtn');
+    btn.textContent = state.hideDebuffs ? '🙈 Debuffs: Hidden' : '👁️ Debuffs: Visible';
+    btn.style.borderColor = state.hideDebuffs ? 'var(--gold)' : 'var(--border)';
+    btn.style.color = state.hideDebuffs ? 'var(--gold)' : 'var(--text)';
+    refreshUI();
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  }
+
+  function getTierClass(score) {
+    if (score >= 88) return 'tier-cosmic';
+    if (score >= 70) return 'tier-epic';
+    if (score >= 45) return 'tier-rare';
+    return 'tier-common';
+  }
+
+  // Fetch portrait thumbnail from Wikipedia public API
+  async function fetchPortrait(searchTerm) {
+    try {
+      const q = encodeURIComponent(searchTerm);
+      const res = await fetch(`https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=${q}&gsrlimit=1&prop=pageimages&pithumbsize=200&format=json&origin=*`);
+      const data = await res.json();
+      const pages = data.query?.pages;
+      if (!pages) return null;
+      const firstKey = Object.keys(pages)[0];
+      return pages[firstKey]?.thumbnail?.source || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function callGemini(promptText) {
+    const key = apiKeyInput.value.trim();
+    const model = document.getElementById('modelSelect').value || 'gemini-3.5-flash-lite';
+    if (!key) {
+      document.getElementById('settingsDrawer').classList.add('open');
+      throw new Error("Paste your free Gemini API key in the Setup drawer above to start.");
+    }
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+    const response = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+    if (!response.ok) {
+      const errData = await response.json().catch(() => ({}));
+      throw new Error(errData.error?.message || `API Error: ${response.status}`);
+    }
+    const data = await response.json();
+    let rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+    rawText = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+    return JSON.parse(rawText);
+  }
+
+  async function draftTyped(player) {
+    const input = document.getElementById(`p${player}Input`);
+    const name = input.value.trim();
+    if (!name) return;
+    await executeDraft(player, name, false);
+    input.value = "";
+  }
+
+  // Random drafts use a client-side candidate draw instead of asking the AI
+  // to invent a random name (which can repeatedly return the same favorites).
+  const RANDOM_CHARACTER_POOL = [
+    "Goku", "Vegeta", "Piccolo", "Gohan",
+    "Frieza", "Cell", "Majin Buu", "Broly",
+    "Trunks", "Future Trunks", "Android 17", "Android 18",
+    "Android 16", "Goten", "Bardock", "Jiren",
+    "Hit", "Beerus", "Whis", "Zamasu",
+    "Goku Black", "Kefla", "Caulifla", "Kale",
+    "Gamma 1", "Gamma 2", "Orange Piccolo", "Beast Gohan",
+    "Granolah", "Moro", "Gas Naruto Uzumaki", "Sasuke Uchiha",
+    "Sakura Haruno", "Kakashi Hatake", "Itachi Uchiha", "Madara Uchiha",
+    "Hashirama Senju", "Tobirama Senju", "Minato Namikaze", "Obito Uchiha",
+    "Pain", "Nagato", "Konan", "Might Guy",
+    "Rock Lee", "Gaara", "Shikamaru Nara", "Hinata Hyuga",
+    "Neji Hyuga", "Tsunade", "Jiraiya", "Orochimaru",
+    "Killer B", "Mū", "Kaguya Otsutsuki", "Momoshiki Otsutsuki",
+    "Isshiki Otsutsuki", "Boruto Uzumaki", "Kawaki", "Daemon",
+    "Eida Monkey D. Luffy", "Roronoa Zoro", "Sanji", "Nami",
+    "Usopp", "Nico Robin", "Tony Tony Chopper", "Franky",
+    "Brook", "Jinbe", "Trafalgar Law", "Eustass Kid",
+    "Shanks", "Buggy", "Marshall D. Teach", "Whitebeard",
+    "Gol D. Roger", "Silvers Rayleigh", "Kaido", "Big Mom",
+    "King", "Katakuri", "Doflamingo", "Crocodile",
+    "Boa Hancock", "Sabo", "Portgas D. Ace", "Akainu",
+    "Aokiji", "Kizaru", "Fujitora", "Garp",
+    "Sengoku", "Imu", "Dracule Mihawk Ichigo Kurosaki", "Rukia Kuchiki",
+    "Renji Abarai", "Byakuya Kuchiki", "Kenpachi Zaraki", "Toshiro Hitsugaya",
+    "Shunsui Kyoraku", "Sosuke Aizen", "Yhwach", "Uryu Ishida",
+    "Orihime Inoue", "Yoruichi Shihoin", "Kisuke Urahara", "Mayuri Kurotsuchi",
+    "Genryusai Yamamoto", "Grimmjow Jaegerjaquez", "Ulquiorra Cifer", "Nelliel Tu Odelschwanck",
+    "Jugram Haschwalth", "Gerard Valkyrie Saitama", "Genos", "Garou",
+    "Tatsumaki", "Bang", "Atomic Samurai", "Boros",
+    "Lord Orochi", "Psykos", "Flashy Flash", "Blast",
+    "Metal Knight", "Drive Knight", "Watchdog Man", "Superalloy Darkshine Gojo Satoru",
+    "Yuji Itadori", "Megumi Fushiguro", "Nobara Kugisaki", "Ryomen Sukuna",
+    "Yuta Okkotsu", "Maki Zenin", "Toji Fushiguro", "Suguru Geto",
+    "Kenjaku", "Mahito", "Jogo", "Hanami",
+    "Choso", "Kinji Hakari", "Aoi Todo", "Kento Nanami",
+    "Yuki Tsukumo", "Fumihiko Takaba", "Hiromi Higuruma Tanjiro Kamado", "Nezuko Kamado",
+    "Zenitsu Agatsuma", "Inosuke Hashibira", "Giyu Tomioka", "Kyojuro Rengoku",
+    "Shinobu Kocho", "Mitsuri Kanroji", "Muichiro Tokito", "Sanemi Shinazugawa",
+    "Gyomei Himejima", "Obanai Iguro", "Tengen Uzui", "Muzan Kibutsuji",
+    "Kokushibo", "Doma", "Akaza", "Daki",
+    "Gyutaro Izuku Midoriya", "Katsuki Bakugo", "Shoto Todoroki", "All Might",
+    "Endeavor", "Tomura Shigaraki", "All For One", "Dabi",
+    "Himiko Toga", "Ochaco Uraraka", "Tenya Iida", "Eraser Head",
+    "Hawks", "Mirko", "Star and Stripe", "Gigantomachia",
+    "Overhaul", "Lady Nagant", "Best Jeanist", "Shota Aizawa Eren Yeager",
+    "Mikasa Ackerman", "Levi Ackerman", "Armin Arlert", "Reiner Braun",
+    "Annie Leonhart", "Zeke Yeager", "Historia Reiss", "Erwin Smith",
+    "Kenny Ackerman", "Porco Galliard", "Pieck Finger", "Falco Grice",
+    "Ymir Fritz Edward Elric", "Alphonse Elric", "Roy Mustang", "King Bradley",
+    "Scar", "Father", "Greed", "Ling Yao",
+    "Izumi Curtis", "Alex Louis Armstrong Light Yagami", "L", "Misa Amane",
+    "Near", "Mello", "Ryuk Kirito", "Asuna",
+    "Sinon", "Alice Zuberg", "Heathcliff Gon Freecss", "Killua Zoldyck",
+    "Kurapika", "Leorio", "Hisoka", "Chrollo Lucilfer",
+    "Meruem", "Neferpitou", "Isaac Netero", "Biscuit Krueger",
+    "Silva Zoldyck", "Illumi Zoldyck Yusuke Urameshi", "Hiei", "Kurama",
+    "Kuwabara", "Younger Toguro", "Shinobu Sensui", "Raizen Natsu Dragneel",
+    "Lucy Heartfilia", "Erza Scarlet", "Gray Fullbuster", "Wendy Marvell",
+    "Gildarts Clive", "Acnologia", "Zeref Dragneel", "Laxus Dreyar",
+    "Mavis Vermillion Asta", "Yuno", "Yami Sukehiro", "Noelle Silva",
+    "Julius Novachrono", "Mereoleona Vermillion", "Liebe", "Lucius Zogratis Saber",
+    "Archer EMIYA", "Rin Tohsaka", "Gilgamesh", "Iskandar",
+    "Kirei Kotomine", "Karna", "Scathach Alucard", "Vash the Stampede",
+    "Spike Spiegel", "Jet Black", "Faye Valentine", "Motoko Kusanagi",
+    "Guts", "Griffith", "Thorfinn", "Askeladd",
+    "Kenshin Himura", "Shishio Makoto", "Jotaro Kujo", "DIO",
+    "Joseph Joestar", "Jolyne Cujoh", "Josuke Higashikata", "Giorno Giovanna",
+    "Funny Valentine", "Johnny Joestar Darth Vader", "Luke Skywalker", "Yoda",
+    "Obi-Wan Kenobi", "Emperor Palpatine", "Ahsoka Tano", "Anakin Skywalker",
+    "Darth Maul", "Count Dooku", "Rey", "Kylo Ren",
+    "Mace Windu", "Qui-Gon Jinn", "General Grievous", "Mandalorian",
+    "Boba Fett", "Grand Admiral Thrawn", "Starkiller", "Revan",
+    "Darth Nihilus Superman", "Batman", "Wonder Woman", "The Flash",
+    "Green Lantern", "Darkseid", "Joker", "Doomsday",
+    "Lex Luthor", "Aquaman", "Cyborg", "Shazam",
+    "Black Adam", "Martian Manhunter", "Nightwing", "Deathstroke",
+    "Raven", "Starfire", "Beast Boy", "John Constantine",
+    "Doctor Fate", "Zatanna", "Reverse-Flash", "Brainiac",
+    "Darksied", "Doom Patrol's Robotman Spider-Man", "Iron Man", "Thor",
+    "Hulk", "Wolverine", "Doctor Strange", "Thanos",
+    "Magneto", "Professor X", "Jean Grey", "Cyclops",
+    "Storm", "Rogue", "Gambit", "Deadpool",
+    "Daredevil", "Luke Cage", "Iron Fist", "Black Panther",
+    "Captain America", "Winter Soldier", "Black Widow", "Hawkeye",
+    "Scarlet Witch", "Vision", "Loki", "Hela",
+    "Odin", "Silver Surfer", "Galactus", "Doctor Doom",
+    "Reed Richards", "Human Torch", "Invisible Woman", "The Thing",
+    "Moon Knight", "Ghost Rider", "Blade", "Venom",
+    "Carnage", "Miles Morales", "Sentry", "Nova",
+    "Adam Warlock", "Ultron", "Kang the Conqueror", "Ant-Man",
+    "Wasp", "She-Hulk", "America Chavez Invincible", "Omni-Man",
+    "Atom Eve", "Battle Beast", "Conquest", "Allen the Alien",
+    "Thragg", "Robot", "Rex Splode", "Monster Girl",
+    "Spawn", "Hellboy", "Homelander", "Soldier Boy",
+    "Queen Maeve", "Starlight", "A-Train", "Black Noir",
+    "Billy Butcher", "Stormfront", "The Deep", "Sister Sage",
+    "Tek Knight Kratos", "Atreus", "Freya", "Thor (God of War)",
+    "Odin (God of War)", "Baldur", "Tyr (God of War)", "Dante",
+    "Vergil", "Nero", "Bayonetta", "Jeanne",
+    "Sephiroth", "Cloud Strife", "Tifa Lockhart", "Aerith Gainsborough",
+    "Zack Fair", "Sonic the Hedgehog", "Shadow the Hedgehog", "Silver the Hedgehog",
+    "Knuckles", "Tails", "Amy Rose", "Kirby",
+    "Meta Knight", "King Dedede", "Samus Aran", "Ridley",
+    "Master Chief", "The Arbiter", "Doom Slayer", "Geralt of Rivia",
+    "Ciri", "Yennefer", "Eredin", "Link",
+    "Ganondorf", "Princess Zelda", "Midna", "Lara Croft",
+    "Albert Wesker", "Jill Valentine", "Leon S. Kennedy", "Nemesis",
+    "Lady Dimitrescu", "Aloy", "Sylens", "Jin Sakai",
+    "Sekiro", "Ryu Hayabusa", "Dovahkiin Scorpion", "Sub-Zero",
+    "Liu Kang", "Raiden (Mortal Kombat)", "Shang Tsung", "Shao Kahn",
+    "Kitana", "Mileena", "Johnny Cage", "Sonya Blade",
+    "Kung Lao", "Kenshi", "Shinnok", "Sareena",
+    "Ryu", "Ken Masters", "Akuma", "Chun-Li",
+    "Guile", "Cammy", "M. Bison", "Juri Han",
+    "Sagat", "Heihachi Mishima", "Jin Kazama", "Kazuya Mishima",
+    "King (Tekken)", "Yoshimitsu", "Paul Phoenix", "Lars Alexandersson",
+    "Solid Snake", "Big Boss", "Raiden (Metal Gear)", "Ocelot",
+    "Quiet", "Joker (Persona 5)", "Yu Narukami", "Makoto Yuki",
+    "Aigis", "Sora", "Roxas", "Sephiroth (Kingdom Hearts)",
+    "Demyx", "Kefka Palazzo", "Terra Branford", "Cecil Harvey",
+    "Lightning Farron", "Noctis Lucis Caelum", "Ardyn Izunia", "2B",
+    "A2", "9S", "Dante (DMC)", "Vergil (DMC)",
+    "The Hunter (Bloodborne)", "Lady Maria", "Gehrman", "The Tarnished",
+    "Malenia", "Radahn", "Ranni", "Artorias",
+  ];
+
+  function secureRandomIndex(max) {
+    if (max <= 1) return 0;
+    if (window.crypto?.getRandomValues) {
+      const range = 0x100000000;
+      const limit = range - (range % max);
+      const value = new Uint32Array(1);
+      do { window.crypto.getRandomValues(value); } while (value[0] >= limit);
+      return value[0] % max;
+    }
+    return Math.floor(Math.random() * max);
+  }
+
+  function chooseRandomCharacter() {
+    const normalize = name => name.trim().toLocaleLowerCase();
+    const drafted = new Set([...state[1], ...state[2]].map(c => normalize(c.name)));
+    let recent = [];
+    try { recent = JSON.parse(localStorage.getItem('arena_recent_random_characters') || '[]'); } catch {}
+    if (!Array.isArray(recent)) recent = [];
+    const recentSet = new Set(recent.map(normalize));
+    let candidates = RANDOM_CHARACTER_POOL.filter(name => !drafted.has(normalize(name)) && !recentSet.has(normalize(name)));
+    // If the recent-history window exhausts the pool, allow older picks again,
+    // but never duplicate a character already drafted in the current round.
+    if (!candidates.length) candidates = RANDOM_CHARACTER_POOL.filter(name => !drafted.has(normalize(name)));
+    if (!candidates.length) throw new Error('The random character pool is exhausted for this round. Start a new round to draft again.');
+    const picked = candidates[secureRandomIndex(candidates.length)];
+    const updated = [picked, ...recent.filter(name => normalize(name) !== normalize(picked))].slice(0, 40);
+    try { localStorage.setItem('arena_recent_random_characters', JSON.stringify(updated)); } catch {}
+    return picked;
+  }
+
+  async function draftRandom(player) {
+    try {
+      if (!apiKeyInput.value.trim()) {
+        document.getElementById('settingsDrawer').classList.add('open');
+        document.getElementById('statusBanner').textContent = '⚠️ Add your Gemini API key in Setup first. Random drafting uses Gemini to evaluate the selected character.';
+        apiKeyInput.focus();
+        return;
+      }
+      const pickedName = chooseRandomCharacter();
+      await executeDraft(player, pickedName, true);
+    } catch (err) {
+      document.getElementById('statusBanner').textContent = `⚠️ ${err.message}`;
+    }
+  }
+
+  const ATTRIBUTE_DEFINITIONS = [
+    ['attackPotency', 'Attack Potency'], ['destructiveCapacity', 'Destructive Capacity'],
+    ['physicalStrength', 'Physical Strength'], ['combatSpeed', 'Combat Speed'],
+    ['reactionSpeed', 'Reaction Speed'], ['durability', 'Durability'],
+    ['stamina', 'Stamina'], ['regeneration', 'Regeneration'],
+    ['intelligence', 'Intelligence'], ['battleIQ', 'Battle IQ'],
+    ['combatSkill', 'Combat Skill'], ['experience', 'Experience'],
+    ['hax', 'Hax / Special Effects'], ['versatility', 'Versatility'], ['range', 'Range']
+  ];
+
+  function normalizeAttributes(raw = {}) {
+    const normalized = {};
+    ATTRIBUTE_DEFINITIONS.forEach(([key]) => {
+      const value = Number(raw?.[key]);
+      normalized[key] = Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : 50;
+    });
+    return normalized;
+  }
+
+  // Weighted profile index (0-1000). This is a profile comparison aid,
+  // not a guaranteed fight outcome. Legacy powerScore remains 1-100 for now.
+  function calculateOverallRating(attributes) {
+    const weights = {
+      attackPotency: 10, destructiveCapacity: 5, physicalStrength: 5,
+      combatSpeed: 9, reactionSpeed: 8, durability: 8, stamina: 5,
+      regeneration: 5, intelligence: 5, battleIQ: 8, combatSkill: 7,
+      experience: 5, hax: 10, versatility: 6, range: 4
+    };
+    const totalWeight = Object.values(weights).reduce((a, b) => a + b, 0);
+    const weighted = Object.entries(weights).reduce((sum, [key, weight]) => sum + (attributes[key] || 0) * weight, 0);
+    return Math.round((weighted / totalWeight) * 10);
+  }
+
+  function renderAttributeProfile(char) {
+    const rows = ATTRIBUTE_DEFINITIONS.map(([key, label]) => {
+      const value = char.attributes?.[key] ?? 50;
+      return `<div class="attribute-item">
+        <div class="attribute-label"><span>${label}</span><strong>${value}</strong></div>
+        <div class="attribute-track"><span style="width:${value}%;"></span></div>
+      </div>`;
+    }).join('');
+    const list = items => Array.isArray(items) && items.length
+      ? items.map(item => `<li>${escapeHtml(item)}</li>`).join('')
+      : '<li>Not specified.</li>';
+    return `<details class="profile-details">
+      <summary class="profile-toggle">Detailed Character Evaluation <span>Index: ${char.overallRating ?? calculateOverallRating(normalizeAttributes(char.attributes))}/1000</span></summary>
+      <div class="attribute-grid">${rows}</div>
+      <div class="profile-notes"><strong>Strengths</strong><ul>${list(char.strengths)}</ul></div>
+      <div class="profile-notes"><strong>Weaknesses</strong><ul>${list(char.weaknesses)}</ul></div>
+      <div class="profile-notes"><strong>Evaluation notes:</strong> ${escapeHtml(char.evaluationNotes || 'No additional notes.')}</div>
+      <div class="profile-notes">The index is a weighted profile indicator, not a direct prediction of who wins a matchup.</div>
+    </details>`;
+  }
+
+  async function executeDraft(player, queryOrExclude, isRandom) {
+    if (state[player].length >= 5) {
+      alert("This roster already has 5 characters!");
+      return;
+    }
+    const addBtn = document.getElementById(`p${player}AddBtn`);
+    const randBtn = document.getElementById(`p${player}RandBtn`);
+    const banner = document.getElementById('statusBanner');
+
+    addBtn.disabled = true;
+    randBtn.disabled = true;
+    banner.textContent = isRandom
+      ? "🎲 Rolling a surprise character from across the multiverse..."
+      : `🔍 Scanning lore and power scaling for "${queryOrExclude}"...`;
+
+    try {
+      const prompt = `${isRandom
+        ? `Evaluate this randomly selected character: "${queryOrExclude}". Use this exact character; do not substitute another character. Identify the most appropriate mainstream canon version and assess that version.`
+        : `Look up the fictional or real-world character "${queryOrExclude}" and assess their canonical capabilities.`}
+
+You are building a rigorous cross-fiction character profile. Use the character's established canon, not fan theories, memes, game stats alone, or unsupported wank/downplay. State the version/continuity being evaluated in the summary when relevant. Separate demonstrated feats from reasonable interpretation. Do not assume every version, temporary amp, or non-standard equipment loadout applies. If evidence is uncertain, use a conservative score and say so in the notes. Scores are comparative ratings from 0 to 100, not literal measurements.
+
+Return ONLY valid JSON with this exact structure:
+{
+  "canonicalName": "Official full name",
+  "universe": "Franchise or origin",
+  "wikiSearch": "Best Wikipedia search term for this character",
+  "icon": "Single fitting emoji",
+  "powerTier": "Short descriptive tier label",
+  "powerScore": 50,
+  "summary": "2-3 concise sentences describing the evaluated canon/version, signature powers, equipment, and combat style.",
+  "attributes": {
+    "attackPotency": 50,
+    "destructiveCapacity": 50,
+    "physicalStrength": 50,
+    "combatSpeed": 50,
+    "reactionSpeed": 50,
+    "durability": 50,
+    "stamina": 50,
+    "regeneration": 0,
+    "intelligence": 50,
+    "battleIQ": 50,
+    "combatSkill": 50,
+    "experience": 50,
+    "hax": 0,
+    "versatility": 50,
+    "range": 50
+  },
+  "strengths": ["Specific demonstrated advantage", "Another advantage"],
+  "weaknesses": ["Specific limitation", "Another limitation"],
+  "evaluationNotes": "Briefly explain the most important evidence, assumptions, and uncertainties behind this profile."
+}
+
+Scoring guidance:
+- 0 means absent/not applicable; 1-20 very limited; 21-40 below typical combatant; 41-60 capable/average for relevant fictional combatants; 61-80 exceptional; 81-95 elite/extreme; 96-100 extraordinary at the highest demonstrated end.
+- Do not give every attribute a high score just because the character is powerful overall. Rate each dimension independently.
+- Attack potency is the ability to harm a target; destructive capacity is the scale of collateral/environmental destruction. They are not interchangeable.
+- Combat speed is movement/attack speed in a fight; reaction speed is perception and response speed.
+- Durability is damage resistance, while regeneration is recovery after damage.
+- Intelligence is general reasoning; battle IQ is tactical decision-making under combat conditions.
+- Hax measures unusual rule-bypassing abilities (e.g. time, space, soul, mind, probability, or reality effects), considering demonstrated potency and limits. Do not reward a long ability list without effectiveness.
+- Versatility measures useful options and adaptability; range measures effective engagement distance.
+- For non-powered characters, use 0 for genuinely absent supernatural traits rather than inventing them. Do not penalize them by treating non-applicable stats as combat failures.
+- powerScore must remain an overall broad 1-100 legacy score for compatibility. It is not the new overall index.`;
+
+      const info = await callGemini(prompt);
+      const portraitUrl = await fetchPortrait(info.wikiSearch || info.canonicalName || queryOrExclude);
+
+      state[player].push({
+        id: Date.now() + Math.random(),
+        name: info.canonicalName || queryOrExclude,
+        universe: info.universe || "Multiverse",
+        icon: info.icon || "⚡",
+        portrait: portraitUrl,
+        powerTier: info.powerTier || "Unranked",
+        powerScore: Math.max(1, Math.min(100, Number(info.powerScore) || 50)),
+        attributes: normalizeAttributes(info.attributes),
+        overallRating: calculateOverallRating(normalizeAttributes(info.attributes)),
+        strengths: Array.isArray(info.strengths) ? info.strengths.slice(0, 4) : [],
+        weaknesses: Array.isArray(info.weaknesses) ? info.weaknesses.slice(0, 4) : [],
+        evaluationNotes: info.evaluationNotes || "No additional evaluation notes returned.",
+        nerfedScore: null,
+        nerfImpact: "",
+        summary: info.summary || "No lore summary returned.",
+        debuff: ""
+      });
+
+      banner.textContent = "";
+      sfxDraft();
+      refreshUI();
+    } catch (err) {
+      banner.textContent = `⚠️ ${err.message}`;
+    } finally {
+      addBtn.disabled = false;
+      randBtn.disabled = false;
+    }
+  }
+
+  // Randomly assigns a varied set of debuffs to every drafted fighter on one team,
+  // then asks the same AI debuff evaluator to assess each one in team context.
+  const RANDOM_DEBUFF_POOL = [
+    "One arm is temporarily unusable", "Movement speed is reduced by half",
+    "Cannot fly or use aerial movement", "Cannot use their signature ability",
+    "Energy reserves are severely limited", "Cannot use ranged attacks",
+    "Cannot use melee attacks", "Vision is obscured by persistent smoke",
+    "Hearing is impaired", "Cannot regenerate during this battle",
+    "Durability is reduced", "Reaction speed is impaired",
+    "Must protect a fragile objective while fighting", "Cannot use transformations",
+    "Their strongest attack has a long cooldown", "Teleportation is unavailable",
+    "Their usual weapon or primary equipment is missing", "They begin the fight exhausted",
+    "Their powers are unstable and may briefly misfire", "They are unable to communicate verbally",
+    "They are overconfident and more likely to take risks", "They are unusually cautious and hesitant",
+    "They are distracted by protecting an injured ally", "They cannot receive support or healing from allies",
+    "Their effective combat range is greatly reduced", "They are affected by intense environmental heat",
+    "They are fighting in near-total darkness", "They cannot use defensive barriers",
+    "Their stamina drains twice as quickly", "They are affected by a strong but non-lethal fear effect"
+  ];
+
+  async function randomizeTeamDebuffs(player) {
+    const team = state[player];
+    const banner = document.getElementById('statusBanner');
+    const btn = document.getElementById(`p${player}RandomDebuffsBtn`);
+    if (!team.length) {
+      banner.textContent = 'Draft at least one character before assigning random debuffs.';
+      return;
+    }
+    if (btn) { btn.disabled = true; btn.textContent = 'Assigning & evaluating...'; }
+    // Shuffle with the same secure random index used by the character draft pool.
+    const available = [...RANDOM_DEBUFF_POOL];
+    for (let i = available.length - 1; i > 0; i--) {
+      const j = secureRandomIndex(i + 1);
+      [available[i], available[j]] = [available[j], available[i]];
+    }
+    team.forEach((char, index) => {
+      char.debuff = available[index % available.length];
+      char.nerfedScore = null;
+      char.nerfImpact = '';
+      char.nerfTeamImpact = '';
+      char.nerfEnemyPerception = '';
+    });
+    refreshUI();
+    try {
+      for (const char of team) await scanNerf(player, char.id);
+      banner.textContent = `Random debuffs assigned and evaluated for ${team.length} ${team.length === 1 ? 'fighter' : 'fighters'}.`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🎲 Random Debuffs for Team'; }
+    }
+  }
+
+  async function scanNerf(player, id) {
+    const char = state[player].find(c => c.id === id);
+    if (!char) return;
+    if (!char.debuff.trim()) {
+      char.nerfedScore = null;
+      char.nerfImpact = "";
+      char.nerfTeamImpact = "";
+      char.nerfEnemyPerception = "";
+      refreshUI();
+      return;
+    }
+
+    const btn = document.getElementById(`nerfBtn_${id}`);
+    const banner = document.getElementById('statusBanner');
+    if (btn) { btn.disabled = true; btn.textContent = "..."; }
+    const opposingTeam = state[player === 1 ? 2 : 1];
+    const ownTeam = state[player];
+    banner.textContent = `⚠️ Evaluating the debuff's effect on ${char.name}, their team, and the opposition...`;
+
+    try {
+      const prompt = `You are evaluating one character's assigned debuff in a team-based fictional battle.
+Character: ${char.name} (${char.universe})
+Base Power Score: ${char.powerScore}/100
+Character profile: ${char.summary}
+Assigned debuff: "${char.debuff}"
+Teammates: ${ownTeam.filter(c => c.id !== char.id).map(c => `${c.name} (${c.universe}): ${c.summary}`).join(' | ') || 'No teammates'}
+Opposing team: ${opposingTeam.map(c => `${c.name} (${c.universe}): ${c.summary}`).join(' | ') || 'No opposing characters drafted yet'}
+
+Assess three connected effects. Be grounded in the actual debuff and character personality/canon; do not invent emotions or reactions as facts. For enemy perception, explain what opponents can reasonably observe and how that may shape their tactics.
+Return ONLY valid JSON:
+{
+  "newPowerScore": 25,
+  "impactNote": "Briefly explain the direct effect on this character's abilities and combat effectiveness.",
+  "teamCohesionImpact": "Briefly explain whether this strains, weakens, changes, or does not affect their team's cohesion, trust, coordination, or role coverage.",
+  "enemyPerception": "Explain how the opposing team is likely to perceive this debuffed character and how they may exploit, fear, underestimate, or prioritize them."
+}
+newPowerScore must be an integer from 0 to 100. Keep each explanation to 1-2 concise sentences. If the debuff has little team or perception impact, say so rather than forcing drama.`;
+
+      const res = await callGemini(prompt);
+      char.nerfedScore = Math.max(0, Math.min(100, Number(res.newPowerScore)));
+      char.nerfImpact = res.impactNote || "";
+      char.nerfTeamImpact = res.teamCohesionImpact || "";
+      char.nerfEnemyPerception = res.enemyPerception || "";
+      banner.textContent = "";
+      sfxNerf();
+      refreshUI();
+    } catch (err) {
+      banner.textContent = `⚠️ ${err.message}`;
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = "Scan"; }
+    }
+  }
+
+  function removeChar(player, id) {
+    state[player] = state[player].filter(c => c.id !== id);
+    refreshUI();
+  }
+
+  function setDebuffText(player, id, text) {
+    const char = state[player].find(c => c.id === id);
+    if (char) char.debuff = text;
+  }
+
+  function handleCardTilt(e, el) {
+    const rect = el.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const rx = ((y / rect.height) - 0.5) * -7;
+    const ry = ((x / rect.width) - 0.5) * 7;
+    el.style.setProperty('--mx', `${(x / rect.width) * 100}%`);
+    el.style.setProperty('--my', `${(y / rect.height) * 100}%`);
+    el.style.transform = `perspective(700px) rotateX(${rx}deg) rotateY(${ry}deg) translateY(-2px)`;
+  }
+
+  function resetCardTilt(el) {
+    el.style.transform = '';
+  }
+
+  function refreshUI() {
+    const p1 = document.getElementById('p1Name').value.trim() || 'Player 1';
+    const p2 = document.getElementById('p2Name').value.trim() || 'Player 2';
+
+    document.getElementById('sbP1').textContent = `${p1}: ${state.scores[1]}`;
+    document.getElementById('sbP2').textContent = `${p2}: ${state.scores[2]}`;
+
+    document.getElementById('p1Title').textContent = `${p1} (${state[1].length}/5)`;
+    document.getElementById('p2Title').textContent = `${p2} (${state[2].length}/5)`;
+
+    const sum1 = state[1].reduce((a, c) => a + (c.nerfedScore !== null && !state.hideDebuffs ? c.nerfedScore : c.powerScore), 0);
+    const sum2 = state[2].reduce((a, c) => a + (c.nerfedScore !== null && !state.hideDebuffs ? c.nerfedScore : c.powerScore), 0);
+    document.getElementById('p1Pwr').textContent = `Effective PWR: ${sum1}`;
+    document.getElementById('p2Pwr').textContent = `Effective PWR: ${sum2}`;
+
+    [1, 2].forEach(player => {
+      const container = document.getElementById(`p${player}Cards`);
+      const opponent = player === 1 ? p2 : p1;
+
+      if (state[player].length === 0) {
+        container.innerHTML = `<div class="empty-slot">No fighters drafted yet. Type a name above or hit <strong>🎲 Random</strong>!</div>`;
+        return;
+      }
+
+      container.innerHTML = state[player].map((c, idx) => {
+        const showNerf = c.nerfedScore !== null && !state.hideDebuffs;
+        const activePwr = showNerf ? c.nerfedScore : c.powerScore;
+        const pwrText = showNerf
+          ? `<span style="text-decoration:line-through; color:#64748b;">${c.powerScore}</span> → <span style="color:#f87171;">${c.nerfedScore}/100</span>`
+          : `<span style="color:#38bdf8;">${c.powerScore}/100</span>`;
+
+        const portraitHtml = c.portrait
+          ? `<img src="${escapeHtml(c.portrait)}" alt="${escapeHtml(c.name)}" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';"><span class="portrait-fallback" style="display:none;">${escapeHtml(c.icon)}</span>`
+          : `<span class="portrait-fallback">${escapeHtml(c.icon)}</span>`;
+
+        const showDebuffEditor = state.phase >= 2 || c.debuff.trim().length > 0;
+
+        return `
+        <div class="holo-card ${getTierClass(c.powerScore)}" onmousemove="handleCardTilt(event, this)" onmouseleave="resetCardTilt(this)">
+          <div class="card-top">
+            <div class="portrait-frame">${portraitHtml}</div>
+            <div class="card-meta">
+              <div class="card-title-row">
+                <div class="char-title">${idx + 1}. ${escapeHtml(c.name)}</div>
+                <button class="del-btn" onclick="removeChar(${player}, ${c.id})">✕</button>
+              </div>
+              <div class="char-sub">${escapeHtml(c.universe)}</div>
+              <span class="tier-badge">${escapeHtml(c.icon)} ${escapeHtml(c.powerTier)}</span>
+            </div>
+          </div>
+          <button class="pixel-art-btn" id="pixelBtn_${player}_${c.id}" onclick="generatePixelPortrait(${player}, '${c.id}')">🎨 ${c.portrait && String(c.portrait).startsWith("data:image") ? "REMAKE PIXEL ART" : "GENERATE PIXEL ART"}</button>
+
+          <div class="lore-text">${escapeHtml(c.summary)}</div>
+          ${renderAttributeProfile(c)}
+
+          <div class="gauge-wrap">
+            <div class="gauge-head">
+              <span>LEGACY COMBAT SCORE</span>
+              <span>${pwrText}</span>
+            </div>
+            <div class="gauge-bar">
+              <div class="gauge-fill ${showNerf ? 'nerfed' : ''}" style="width: ${activePwr}%;"></div>
+            </div>
+            ${showNerf && c.nerfImpact ? `<div class="nerf-caption">⚠️ ${escapeHtml(c.nerfImpact)}</div>` : ''}
+            ${showNerf && c.nerfTeamImpact ? `<div class="nerf-caption">🤝 Team cohesion: ${escapeHtml(c.nerfTeamImpact)}</div>` : ''}
+            ${showNerf && c.nerfEnemyPerception ? `<div class="nerf-caption">👁️ Enemy view: ${escapeHtml(c.nerfEnemyPerception)}</div>` : ''}
+          </div>
+
+          ${showDebuffEditor ? `
+          <div class="debuff-zone">
+            <label>${escapeHtml(opponent)}'s Debuff on ${escapeHtml(c.name)}:</label>
+            ${state.hideDebuffs ? `
+              <div class="debuff-tag-view">🙈 Debuff hidden until battle</div>
+            ` : `
+              <div class="debuff-input-row">
+                <input type="text" value="${escapeHtml(c.debuff)}"
+                  oninput="setDebuffText(${player}, ${c.id}, this.value)"
+                  onkeydown="if(event.key==='Enter') scanNerf(${player}, ${c.id})"
+                  placeholder="Type debuff (e.g. No limbs, blindfolded, stage 4 cancer)...">
+                <button class="btn-debuff" id="nerfBtn_${c.id}" onclick="scanNerf(${player}, ${c.id})">Scan</button>
+              </div>
+            `}
+          </div>
+          ` : `
+          <div style="text-align:right;">
+            <button class="btn-ghost" style="font-size:0.75rem; padding:5px 10px;" onclick="setPhase(2)">+ Add Opponent Debuff</button>
+          </div>
+          `}
+        </div>`;
+      }).join('');
+    });
+    if (!applyingRemote) { clearTimeout(window._mdaBroadcastTimer); window._mdaBroadcastTimer=setTimeout(broadcastSnapshot,160); }
+  }
+
+  // Victory Confetti Burst
+  function launchConfetti(colorHex) {
+    const canvas = document.getElementById('confettiCanvas');
+    const ctx = canvas.getContext('2d');
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    const pieces = Array.from({ length: 110 }, () => ({
+      x: Math.random() * canvas.width,
+      y: -20 - Math.random() * 200,
+      r: 4 + Math.random() * 6,
+      vx: -3 + Math.random() * 6,
+      vy: 3 + Math.random() * 5,
+      color: [colorHex, '#fbbf24', '#38bdf8', '#a855f7'][Math.floor(Math.random() * 4)]
+    }));
+
+    let frames = 0;
+    function tick() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      pieces.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.r, p.r * 1.4);
+      });
+      frames++;
+      if (frames < 150) requestAnimationFrame(tick);
+      else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+    tick();
+  }
+
+  async function simulateBattle() {
+    if (state[1].length === 0 || state[2].length === 0) {
+      alert("Both teams need at least 1 character before fighting!");
+      return;
+    }
+    const p1 = document.getElementById('p1Name').value.trim() || 'Player 1';
+    const p2 = document.getElementById('p2Name').value.trim() || 'Player 2';
+    const arena = document.getElementById('arenaInput').value.trim() || "Neutral indestructible arena";
+
+    if (state.hideDebuffs) {
+      state.hideDebuffs = false;
+      document.getElementById('hideDebuffBtn').textContent = '👁️ Debuffs: Visible';
+      refreshUI();
+    }
+
+    const modal = document.getElementById('clashModal');
+    document.getElementById('vsHeadline').textContent = `${p1.toUpperCase()} VS ${p2.toUpperCase()}`;
+    modal.style.display = 'flex';
+
+    try {
+      const describeTeam = (team) => team.map((c, i) => {
+        const attrs = normalizeAttributes(c.attributes || {});
+        const activePower = c.nerfedScore !== null && c.nerfedScore !== undefined ? c.nerfedScore : c.powerScore;
+        return `${i + 1}. ${c.name} (${c.universe})
+   Legacy rating: ${c.powerScore}/100; profile index: ${c.overallRating ?? calculateOverallRating(attrs)}/1000; active debuffed rating: ${activePower}/100
+   Attributes (0-100): ${JSON.stringify(attrs)}
+   Strengths: ${(c.strengths || []).join('; ') || 'Not specified'}
+   Weaknesses: ${(c.weaknesses || []).join('; ') || 'Not specified'}
+   Canon/version and abilities: ${c.summary}
+   Evaluation notes: ${c.evaluationNotes || 'None'}
+   Debuff: ${c.debuff || 'None'}${c.nerfImpact ? ` | Direct impact: ${c.nerfImpact}` : ''}${c.nerfTeamImpact ? ` | Team cohesion impact: ${c.nerfTeamImpact}` : ''}${c.nerfEnemyPerception ? ` | Likely enemy perception: ${c.nerfEnemyPerception}` : ''}`;
+      }).join('\n\n');
+
+      const prompt = `You are a rigorous cross-universe matchup analyst and battle narrator. Judge the team fight using canon evidence and the actual interaction of abilities, not a simple comparison of overall numbers.
+Arena and rules: ${arena}
+
+TEAM 1 (${p1}):
+${describeTeam(state[1])}
+
+TEAM 2 (${p2}):
+${describeTeam(state[2])}
+
+MATCHUP METHOD:
+- Cross-reference the full roster rather than judging characters independently: compare each fighter's relevant abilities, counters, vulnerabilities, support options, and debuffs against the actual opposing roster.
+- For each meaningful debuff, connect its direct character impact to changes in that character's role, how their own teammates may adapt, and what the enemy can observe and exploit. Do not invent knowledge of hidden debuffs.
+- Check for interaction chains: one fighter's debuff or weakness may expose an ally, force another teammate out of position, or create an opening an opponent can exploit. Only describe these chains when the characters' capabilities and personalities support them.
+- First identify the relevant versions/continuities and use only the powers, equipment, and forms supported by each supplied profile. Do not silently grant temporary forms, prep, gear, or outside assistance.
+- Treat the 15 attributes and profile index as evidence aids, not a deterministic win formula. A higher index does NOT automatically win.
+- Compare attack potency against the opponent's durability/resistances; distinguish attack potency from collateral destructive capacity.
+- Compare combat speed and reaction speed separately. Explain when speed matters and whether an opponent has a credible counter (precognition, area attacks, barriers, teleportation, time effects, etc.).
+- Evaluate hax by demonstrated effect, activation requirements, range, duration, resistances, counters, and whether it can realistically affect the opposing characters. Do not assume hax is an automatic win.
+- Account for stamina, regeneration, skill, battle IQ, experience, range, versatility, personality, and teamwork when relevant.
+- For every debuffed character, assess three things: the direct effect on that character, the effect on their own team's cohesion/coordination/role coverage, and how the opposing team is likely to perceive and respond to the visible weakness. Consider whether teammates protect, distrust, compensate for, or are distracted by the debuffed fighter, but only when supported by character personalities and circumstances.
+- Explain how opponents may change target priority, tactics, confidence, caution, or exploitation based on what they can reasonably observe. Do not claim opponents know hidden information.
+- A debuff can have little or no team-cohesion or enemy-perception effect; say so when appropriate. Do not force a dramatic consequence.
+- Identify concrete win conditions for BOTH teams, then decide which team is more likely to achieve theirs under the stated arena conditions.
+- Avoid false precision and unsupported claims. If canon evidence is ambiguous or versions are disputed, state the uncertainty and make a conservative call.
+- Character statuses must be consistent with the overall battle narrative. Include every drafted character in the appropriate breakdown.
+
+Return ONLY valid JSON with this structure:
+{
+  "winningTeamNumber": 1,
+  "winnerName": "${p1}",
+  "summary": "A concise 3-5 sentence battle recap explaining the decisive interactions and why the winning team prevailed.",
+  "team1Advantages": ["Specific matchup advantage and why it matters"],
+  "team2Advantages": ["Specific matchup advantage and why it matters"],
+  "keyCounters": [
+    {"interaction": "Character A's ability versus Character B's defense", "result": "Who has the edge", "explanation": "Explain the actual interaction, limits, and why it matters."}
+  ],
+  "winConditions": {
+    "team1": "The most credible route by which ${p1} could win.",
+    "team2": "The most credible route by which ${p2} could win."
+  },
+  "pivotalMatchups": [
+    {"matchup": "Character versus character or role interaction", "edge": "Team 1, Team 2, or Even", "explanation": "Explain the decisive matchup factor."}
+  ],
+  "debuffTeamDynamics": [
+    {"character": "Debuffed character name", "directEffect": "How the debuff affects this character", "teamCohesion": "How it affects their own team's coordination, trust, morale, or role coverage", "enemyPerception": "How the opposing team is likely to see and respond to this character", "tacticalConsequence": "The practical consequence for the battle"}
+  ],
+  "uncertainty": "Briefly state any important canon/version ambiguity or assumptions; otherwise say none material.",
+  "team1Breakdown": [
+    {"name": "Exact drafted character name", "debuff": "Their debuff or None", "status": "MVP, SURVIVED, or KO", "action": "Two concise sentences explaining their specific contribution, matchup, and debuff impact."}
+  ],
+  "team2Breakdown": [
+    {"name": "Exact drafted character name", "debuff": "Their debuff or None", "status": "MVP, SURVIVED, or KO", "action": "Two concise sentences explaining their specific contribution, matchup, and debuff impact."}
+  ]
+}
+Rules: winningTeamNumber must be 1 for ${p1} or 2 for ${p2}. Use concise, concrete explanations. Arrays must contain at least one useful item when applicable; do not invent counters if none are relevant.`;
+
+      const res = await callGemini(prompt);
+      const winNum = res.winningTeamNumber === 2 ? 2 : 1;
+      state.scores[winNum] += 1;
+      refreshUI();
+
+      document.getElementById('winnerHeadline').textContent = `🏆 ${res.winnerName || (winNum === 1 ? p1 : p2)} Wins!`;
+      document.getElementById('battleRecap').textContent = res.summary;
+      document.getElementById('logP1Name').textContent = `${p1}'s Squad`;
+      document.getElementById('logP2Name').textContent = `${p2}'s Squad`;
+
+      const renderList = (items, emptyText = 'No clear advantage identified.') => {
+        const safeItems = Array.isArray(items) ? items.filter(Boolean) : [];
+        return safeItems.length
+          ? safeItems.map(item => `<li>${escapeHtml(typeof item === 'string' ? item : JSON.stringify(item))}</li>`).join('')
+          : `<li>${escapeHtml(emptyText)}</li>`;
+      };
+      document.getElementById('matchupP1Title').textContent = `${p1} advantages`;
+      document.getElementById('matchupP2Title').textContent = `${p2} advantages`;
+      document.getElementById('matchupP1Advantages').innerHTML = renderList(res.team1Advantages);
+      document.getElementById('matchupP2Advantages').innerHTML = renderList(res.team2Advantages);
+      const counters = Array.isArray(res.keyCounters) ? res.keyCounters : [];
+      document.getElementById('matchupCounters').innerHTML = counters.length ? counters.map(item => `
+        <div class="matchup-item"><strong>${escapeHtml(item.interaction || 'Ability interaction')}</strong>
+        <p><strong>Edge:</strong> ${escapeHtml(item.result || 'Unclear')}</p>
+        <p>${escapeHtml(item.explanation || '')}</p></div>`).join('') : '<p class="matchup-muted">No decisive counter interaction identified.</p>';
+      const conditions = res.winConditions || {};
+      document.getElementById('matchupWinConditions').innerHTML = `
+        <div class="matchup-item"><strong style="color:var(--p1);">${escapeHtml(p1)}</strong><p>${escapeHtml(conditions.team1 || 'No clear win condition returned.')}</p></div>
+        <div class="matchup-item"><strong style="color:var(--p2);">${escapeHtml(p2)}</strong><p>${escapeHtml(conditions.team2 || 'No clear win condition returned.')}</p></div>`;
+      const debuffDynamics = Array.isArray(res.debuffTeamDynamics) ? res.debuffTeamDynamics : [];
+      document.getElementById('debuffTeamDynamics').innerHTML = debuffDynamics.length ? debuffDynamics.map(item => `
+        <div class="matchup-item"><strong>${escapeHtml(item.character || 'Debuffed character')}</strong>
+        <p><strong>Direct effect:</strong> ${escapeHtml(item.directEffect || 'Not specified.')}</p>
+        <p><strong>Team cohesion:</strong> ${escapeHtml(item.teamCohesion || 'No meaningful effect identified.')}</p>
+        <p><strong>Enemy perception:</strong> ${escapeHtml(item.enemyPerception || 'No meaningful change identified.')}</p>
+        <p><strong>Battle consequence:</strong> ${escapeHtml(item.tacticalConsequence || 'No major tactical consequence identified.')}</p></div>`).join('') : '<p class="matchup-muted">No meaningful debuff-driven team or perception effects identified.</p>';
+      const pivotal = Array.isArray(res.pivotalMatchups) ? res.pivotalMatchups : [];
+      document.getElementById('pivotalMatchups').innerHTML = pivotal.length ? pivotal.map(item => `
+        <div class="matchup-item"><strong>${escapeHtml(item.matchup || 'Key matchup')}</strong>
+        <p><strong>Edge:</strong> ${escapeHtml(item.edge || 'Even')}</p><p>${escapeHtml(item.explanation || '')}</p></div>`).join('') : '<p class="matchup-muted">No pivotal one-on-one matchup was specified.</p>';
+      document.getElementById('matchupUncertainty').textContent = `Canon / evidence notes: ${res.uncertainty || 'No material uncertainty reported.'}`;
+
+      const renderLogs = (arr) => (arr || []).map(item => {
+        const st = (item.status || 'KO').toUpperCase();
+        const cls = st.includes('MVP') ? 'st-mvp' : (st.includes('SURV') || st.includes('ALIVE') ? 'st-alive' : 'st-ko');
+        return `
+        <div class="log-entry">
+          <div class="log-top">
+            <strong style="color:var(--accent);">${escapeHtml(item.name)} <span style="color:var(--gold); font-weight:600;">(${escapeHtml(item.debuff || 'No debuff')})</span></strong>
+            <span class="badge-status ${cls}">${escapeHtml(st)}</span>
+          </div>
+          <div style="font-size:0.88rem; color:#cbd5e1;">${escapeHtml(item.action)}</div>
+        </div>`;
+      }).join('');
+
+      document.getElementById('logP1List').innerHTML = renderLogs(res.team1Breakdown);
+      document.getElementById('logP2List').innerHTML = renderLogs(res.team2Breakdown);
+
+      sfxWin();
+      launchConfetti(winNum === 1 ? '#f43f5e' : '#10b981');
+
+      const vCard = document.getElementById('victoryCard');
+      vCard.style.display = 'block';
+      vCard.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      modal.style.display = 'none';
+    }
+  }
+
+  function newRound() {
+    state[1] = [];
+    state[2] = [];
+    state.phase = 1;
+    document.getElementById('victoryCard').style.display = 'none';
+    document.getElementById('statusBanner').textContent = '';
+    setPhase(1);
+  }
+
+  refreshUI();
+  connectSocket();
+</script>
+</body>
+</html>
